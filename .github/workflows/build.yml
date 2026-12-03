@@ -42,6 +42,17 @@ jobs:
           echo "Minecraft $MC | loader $LOADER | loom $LOOM"
           echo "args=-Ploader_version=$LOADER -Ploom_version=$LOOM" >> "$GITHUB_OUTPUT"
 
+      - name: Dump Minecraft API signatures
+        continue-on-error: true
+        run: tools/api-dump.sh ${{ steps.v.outputs.args }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-dump
+          path: api-dump/
+          if-no-files-found: ignore
+
       - name: Build both mods
         run: gradle build --stacktrace ${{ steps.v.outputs.args }}
 

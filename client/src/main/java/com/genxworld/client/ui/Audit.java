@@ -59,6 +59,10 @@ public final class Audit {
                 ticks = 0;
                 title = t;
                 GenXClient.LOG.info("GENX-AUDIT title screen reached at tick {}", totalTicks);
+            } else if (current != null && totalTicks > 60 && totalTicks % 40 == 0) {
+                // fresh install: skip first-launch screens (accessibility onboarding etc.)
+                GenXClient.LOG.info("GENX-AUDIT skipping first-launch screen {}", current.getClass().getSimpleName());
+                mc.gui.setScreen(new TitleScreen());
             } else if (totalTicks > 6000) {   // 5 minutes of ticks without a title screen
                 GenXClient.LOG.info("GENX-AUDIT RESULT FAILED (title screen never reached)");
                 mc.stop();

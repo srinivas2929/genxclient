@@ -16,4 +16,9 @@ Every push is built by GitHub Actions, which also launches the real Minecraft cl
 screen, opens every GenX screen (screenshots in the `self-test` artifact) and fails if any mixin
 doesn't apply. Passing builds are published to the `latest` release.
 
-Local: JDK 25 + Gradle 9 → `gradle build`.
+Evidence from each run is also pushed to branches: `ci-selftest` (game log + in-game screenshots),
+`ci-jars` (the built jars) and `ci-api-dump` (Minecraft 26.3 class signatures used for porting).
+
+No Fabric API needed: both mods only require Fabric Loader ≥ 0.17 and Java 25.
+
+Local: JDK 25 + Gradle 9.9+ → `gradle build`.

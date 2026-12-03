@@ -23,11 +23,11 @@ public final class UtilityModules {
         Modules.register(new DeathCoordinates());
     }
 
-    static void notify(String msg) {
+    static void chat(String msg) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui != null) {
             MutableComponent c = Component.literal("[GenX] ").withStyle(ChatFormatting.GREEN).append(Component.literal(msg).withStyle(ChatFormatting.WHITE));
-            mc.gui.hud.getChat().addMessage(c);
+            mc.gui.hud.getChat().addClientSystemMessage(c);
         }
     }
 
@@ -79,7 +79,7 @@ public final class UtilityModules {
             boolean dead = p.isDeadOrDying();
             if (dead && !wasDead) {
                 String dim = p.level().dimension().identifier().getPath().replace('_', ' ');
-                notify(String.format("You died at X %d, Y %d, Z %d (%s)", p.getBlockX(), p.getBlockY(), p.getBlockZ(), dim));
+                chat(String.format("You died at X %d, Y %d, Z %d (%s)", p.getBlockX(), p.getBlockY(), p.getBlockZ(), dim));
             }
             wasDead = dead;
         }

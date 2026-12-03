@@ -67,7 +67,7 @@ public final class VisualModules {
         final Setting.Bool outline = add(new Setting.Bool("Black outline", true));
         public Crosshair() { super("crosshair", "Custom Crosshair", Category.VISUAL, "+", "Replace the crosshair with your own shape and colour.", false); }
 
-        public void extractRenderState(GuiGraphicsExtractor g, int sw, int sh) {
+        public void render(GuiGraphicsExtractor g, int sw, int sh) {
             int cx = sw / 2, cy = sh / 2, s = size.v(), gp = gap.v(), t = thickness.v();
             int c = color.argb(), half = t / 2;
             int st = style.index();

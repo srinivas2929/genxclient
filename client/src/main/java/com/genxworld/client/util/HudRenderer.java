@@ -14,7 +14,7 @@ public final class HudRenderer {
 
     public static void render(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.player == null) return;
+        if (mc.gui.hud.isHidden() || mc.player == null) return;
         HudModules.Clicks.sampleFrame();
         int w = g.guiWidth(), h = g.guiHeight();
         VisualModules.Crosshair ch = Modules.get(VisualModules.Crosshair.class);

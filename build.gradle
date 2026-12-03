@@ -3,6 +3,7 @@ plugins {
 }
 
 subprojects {
+    version = rootProject.property("${project.name}_version")
     tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xmaxerrs', '1000'] }
     apply plugin: 'net.fabricmc.fabric-loom'
 

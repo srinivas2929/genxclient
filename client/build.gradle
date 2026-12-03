@@ -1,4 +1,3 @@
-version = '0.2.0'
 base { archivesName = 'genxclient' }
 
 // Run the client together with GenX Performance in dev/CI.

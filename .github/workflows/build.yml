@@ -73,11 +73,12 @@ jobs:
         continue-on-error: true
         timeout-minutes: 20
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libgl1-mesa-dri >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libgl1-mesa-dri libglx-mesa0 libegl1 mesa-vulkan-drivers libvulkan1 mesa-utils >/dev/null
           mkdir -p shots
-          Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 &
+          Xvfb :99 -screen 0 1280x720x24 +extension GLX +render -noreset >/dev/null 2>&1 &
           XPID=$!
-          export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GENX_AUDIT=1
+          export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe SDL_VIDEODRIVER=x11 GENX_AUDIT=1
+          sleep 2; glxinfo -B 2>/dev/null | head -5 || true
           ( i=0; while true; do sleep 3; i=$((i+1)); import -window root -quality 70 "shots/$(printf %03d $i).jpg" 2>/dev/null; done ) >/dev/null 2>&1 &
           SPID=$!
           timeout 900 gradle :client:runClient ${{ steps.v.outputs.args }} > audit.log 2>&1 || true

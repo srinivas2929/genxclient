@@ -44,7 +44,11 @@ jobs:
 
       - name: Dump Minecraft API signatures
         continue-on-error: true
-        run: tools/api-dump.sh ${{ steps.v.outputs.args }}
+        run: |
+          tools/api-dump.sh ${{ steps.v.outputs.args }}
+          cd api-dump && git init -q && git checkout -q -b ci-api-dump && git add -A
+          git -c user.name=ci -c user.email=ci@genxworld.in commit -qm "API dump ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-api-dump
 
       - uses: actions/upload-artifact@v4
         if: always()

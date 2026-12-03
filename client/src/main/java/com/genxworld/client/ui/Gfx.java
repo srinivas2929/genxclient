@@ -6,12 +6,16 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
-/** Small drawing helpers. All texture calls live here so API changes touch one file. */
+/**
+ * Small drawing helpers. All texture calls live here so API changes touch one file.
+ * Images are GUI sprites (assets/genxclient/textures/gui/sprites/*.png, stitched into
+ * Minecraft's GUI atlas), drawn with blitSprite.
+ */
 public final class Gfx {
     private Gfx() {}
 
-    public static final Identifier LOGO = Identifier.fromNamespaceAndPath("genxclient", "textures/gui/logo.png");
-    public static final Identifier WORDMARK = Identifier.fromNamespaceAndPath("genxclient", "textures/gui/wordmark.png");
+    public static final Identifier LOGO = Identifier.fromNamespaceAndPath("genxclient", "logo");
+    public static final Identifier WORDMARK = Identifier.fromNamespaceAndPath("genxclient", "wordmark");
     public static final int WORDMARK_W = 164, WORDMARK_H = 32;
 
     public static void rect(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) { g.fill(x, y, x + w, y + h, color); }
@@ -39,12 +43,12 @@ public final class Gfx {
     public static void centered(GuiGraphicsExtractor g, String s, int cx, int y, int color) { g.text(font(), s, cx - font().width(s) / 2, y, color, false); }
 
     public static void logo(GuiGraphicsExtractor g, int x, int y, int size) {
-        g.blit(RenderPipelines.GUI_TEXTURED, LOGO, x, y, 0f, 0f, size, size, 64, 64, 64, 64);
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, LOGO, x, y, size, size);
     }
 
     public static void wordmark(GuiGraphicsExtractor g, int x, int y, int w) {
         int h = Math.round(w * WORDMARK_H / (float) WORDMARK_W);
-        g.blit(RenderPipelines.GUI_TEXTURED, WORDMARK, x, y, 0f, 0f, w, h, WORDMARK_W, WORDMARK_H, WORDMARK_W, WORDMARK_H);
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, WORDMARK, x, y, w, h);
     }
 
     /** "GENX CLIENT" watermark in the bottom-right corner, like other clients' branding. */

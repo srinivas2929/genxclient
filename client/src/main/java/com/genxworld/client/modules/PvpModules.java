@@ -69,7 +69,7 @@ public final class PvpModules {
 
     public static final class Reach extends HudModule {
         final Setting.Int decimals = add(new Setting.Int("Decimals", 2, 0, 3, 1, ""));
-        public Reach() { super("reach", "Reach Display", Category.PVP, "3.0", "Shows the distance of your last hit.", false, 0.45, 0.62); }
+        public Reach() { super("reach", "Reach Display", Category.PVP, "3.0", "Shows the distance of your last hit.", false, 0.45, 0.58); }
         @Override public void onTick(Minecraft mc) { Combat.tick(mc); }
         @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             boolean fresh = Combat.lastReach >= 0 && System.currentTimeMillis() - Combat.lastReachAt < 3000;
@@ -80,7 +80,7 @@ public final class PvpModules {
     }
 
     public static final class Combo extends HudModule {
-        public Combo() { super("combo", "Combo Counter", Category.PVP, "x3", "Counts hits landed in a row without getting hit.", false, 0.45, 0.66); }
+        public Combo() { super("combo", "Combo Counter", Category.PVP, "x3", "Counts hits landed in a row without getting hit.", false, 0.45, 0.65); }
         @Override public void onTick(Minecraft mc) { Combat.tick(mc); }
         @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             int c = preview && Combat.combo == 0 ? 3 : Combat.combo;

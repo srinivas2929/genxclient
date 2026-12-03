@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** mc.genxworld.in is always first and cannot be deleted or moved. */
 @Mixin(ServerList.class)
 public abstract class ServerListMixin {
-    @Inject(method = "load", at = @At("TAIL"))
+    @Inject(method = "load", at = @At("RETURN"))   // RETURN: load() returns early when servers.dat is missing
     private void genx$pin(CallbackInfo ci) {
         ServerList self = (ServerList) (Object) this;
         if (PinnedServer.ensure(self)) self.save();

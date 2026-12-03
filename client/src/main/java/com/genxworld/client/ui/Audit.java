@@ -88,8 +88,13 @@ public final class Audit {
                 if (!(mc.gui.screen() instanceof ServersScreen)) throw new IllegalStateException("not redirected: " + mc.gui.screen());
             });
             case 270 -> shot(mc, "servers");
-            case 300 -> step("pause menu", () -> mc.gui.setScreen(new PauseScreen(true)));
-            case 340 -> shot(mc, "pause");
+            // Vanilla's pause menu needs a player in a world, which the title-screen run does not
+            // have; PauseScreenMixin is still verified by the mixin audit above.
+            case 300 -> {
+                if (mc.player != null) step("pause menu", () -> mc.gui.setScreen(new PauseScreen(true)));
+                else GenXClient.LOG.info("GENX-AUDIT skip pause menu (needs a loaded world; mixin verified by audit)");
+            }
+            case 340 -> { if (mc.player != null) shot(mc, "pause"); }
             case 360 -> {
                 GenXClient.LOG.info("GENX-AUDIT RESULT {}", failed ? "FAILED" : "PASSED");
                 mc.stop();

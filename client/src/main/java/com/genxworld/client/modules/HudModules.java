@@ -42,7 +42,7 @@ public final class HudModules {
     }
 
     public static final class Ping extends HudModule {
-        public Ping() { super("ping", "Ping", "ms", "Shows your connection latency to the server.", false, 0.005, 0.088); }
+        public Ping() { super("ping", "Ping", "ms", "Shows your connection latency to the server.", false, 0.005, 0.138); }
         @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             Minecraft mc = mc();
             if (mc.player == null || mc.getConnection() == null) return preview ? textBox(g, f, "42 ms") : null;
@@ -55,7 +55,7 @@ public final class HudModules {
     public static final class Coordinates extends HudModule {
         final Setting.Bool showNether = add(new Setting.Bool("Nether/Overworld conversion", false));
         final Setting.Bool facing = add(new Setting.Bool("Show facing direction", true));
-        public Coordinates() { super("coordinates", "Coordinates", "XYZ", "Shows your X / Y / Z position.", false, 0.005, 0.128); }
+        public Coordinates() { super("coordinates", "Coordinates", "XYZ", "Shows your X / Y / Z position.", false, 0.005, 0.203); }
         @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             LocalPlayer p = mc().player;
             if (p == null) return preview ? textBox(g, f, "XYZ 120 64 -340") : null;
@@ -93,7 +93,7 @@ public final class HudModules {
 
     public static final class Cps extends HudModule {
         final Setting.Bool showRight = add(new Setting.Bool("Show right clicks", true));
-        public Cps() { super("cps", "CPS", "CPS", "Clicks per second for left and right mouse buttons.", true, 0.005, 0.048); }
+        public Cps() { super("cps", "CPS", "CPS", "Clicks per second for left and right mouse buttons.", true, 0.005, 0.073); }
         @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             return textBox(g, f, showRight.on() ? Clicks.left() + " | " + Clicks.right() + " CPS" : Clicks.left() + " CPS");
         }

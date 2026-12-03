@@ -73,10 +73,11 @@ public class ServersScreen extends Screen {
             servers = new ServerList(minecraft);
             servers.load();   // ServerListMixin pins mc.genxworld.in at index 0
         }
+        if (PinnedServer.ensure(servers)) servers.save();   // belt and braces
         lw = Math.min(width - 40, 420);
         lx = (width - lw) / 2;
         top = 54;
-        bottom = height - 64;
+        bottom = height - 74;
 
         String old = search == null ? "" : search.getValue();
         search = new EditBox(font, lx + 1, 30, lw - 2, 16, Component.literal("Search"));
@@ -214,6 +215,7 @@ public class ServersScreen extends Screen {
     private void refresh() {
         pinged.clear();
         servers.load();
+        if (PinnedServer.ensure(servers)) servers.save();
     }
 
     // ------------------------------------------------------------------ rendering + input
@@ -284,8 +286,8 @@ public class ServersScreen extends Screen {
         }
         g.disableScissor();
         if (vis.isEmpty()) Gfx.centered(g, "No servers match \"" + search.getValue() + "\"", width / 2, top + 30, Theme.TEXT_DIM);
-        if (!canReorder) Gfx.centered(g, "Clear the search to drag servers into a new order", width / 2, bottom + 4, Theme.TEXT_DIM);
-        else Gfx.centered(g, "Drag servers to reorder  ·  Double-click to join", width / 2, bottom + 4, Theme.TEXT_DIM);
+        if (!canReorder) Gfx.centered(g, "Clear the search to drag servers into a new order", width / 2, bottom + 5, Theme.TEXT_DIM);
+        else Gfx.centered(g, "Drag servers to reorder  ·  Double-click to join", width / 2, bottom + 5, Theme.TEXT_DIM);
         if (content > viewH) {
             int barH = Math.max(16, viewH * viewH / content), barY = top + (int) ((viewH - barH) * (scroll / (content - viewH)));
             g.fill(lx + lw + 3, barY, lx + lw + 5, barY + barH, Theme.ACCENT);

@@ -41,7 +41,8 @@ public class ModMenuScreen extends Screen {
     private Category category;
     private boolean favouritesOnly;
     private Module editing;
-    private double scroll, settingsScroll;
+    private double scroll, settingsScroll, sideScroll;
+    private int sideTop, sideBottom;
     private Setting.Int draggingSlider;
     private int sliderX, sliderW;
     private Setting.Key waitingKey;
@@ -85,7 +86,8 @@ public class ModMenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (editing == null) scroll -= scrollY * 24; else settingsScroll -= scrollY * 24;
+        if (Gfx.inside(mouseX, mouseY, px, sideTop, SIDEBAR_W + 6, sideBottom - sideTop)) sideScroll -= scrollY * 19;
+        else if (editing == null) scroll -= scrollY * 24; else settingsScroll -= scrollY * 24;
         return true;
     }
 
@@ -125,8 +127,10 @@ public class ModMenuScreen extends Screen {
         Gfx.text(g, "mods & settings", px + 34, py + 18, Theme.TEXT_DIM);
         String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd  hh:mm a", Locale.ROOT));
         int tw = font.width(now) + 16, tx = px + 130;
-        Gfx.panel(g, tx, py + 7, tw, 18, Theme.CARD);
-        Gfx.text(g, now, tx + 8, py + 12, Theme.TEXT);
+        if (tx + tw < px + pw - 206) {   // only when it fits left of the search box
+            Gfx.panel(g, tx, py + 7, tw, 18, Theme.CARD);
+            Gfx.text(g, now, tx + 8, py + 12, Theme.TEXT);
+        }
         // search frame
         Gfx.panel(g, px + pw - 200, py + 6, 168, 20, Theme.CARD);
         // close
@@ -141,6 +145,11 @@ public class ModMenuScreen extends Screen {
 
     // ------------------------------------------------------------------ sidebar
 
+    /** Click inside the scrollable sidebar area only. */
+    private boolean sideClicked(int y) {
+        return my >= sideTop && my < sideBottom && clicked(px + 8, y, SIDEBAR_W - 6, 17);
+    }
+
     private int sideItem(GuiGraphicsExtractor g, int y, String label, String right, boolean active) {
         int x = px + 8, w = SIDEBAR_W - 6, h = 17;
         boolean hv = hover(x, y, w, h);
@@ -154,36 +163,47 @@ public class ModMenuScreen extends Screen {
     private void sideLabel(GuiGraphicsExtractor g, int y, String s) { Gfx.text(g, s, px + 12, y, Theme.TEXT_DIM); }
 
     private void sidebar(GuiGraphicsExtractor g) {
-        int top = py + HEADER_H + 8, y = top;
+        sideTop = py + HEADER_H + 6;
+        sideBottom = py + ph - 20;
+        g.enableScissor(px, sideTop, px + SIDEBAR_W + 4, sideBottom);
+        int y = sideTop + 2 - (int) sideScroll;
+        int start = y;
         sideLabel(g, y, "MODULES"); y += 12;
         int all = Modules.all().size(), on = (int) Modules.all().stream().filter(Module::isEnabled).count();
         boolean allActive = editing == null && category == null && !favouritesOnly;
-        if (clicked(px + 8, y, SIDEBAR_W - 6, 17)) { category = null; favouritesOnly = false; editing = null; scroll = 0; }
+        if (sideClicked(y)) { category = null; favouritesOnly = false; editing = null; scroll = 0; }
         y = sideItem(g, y, "All", on + "/" + all, allActive);
         long favs = Modules.all().stream().filter(m -> m.favourite).count();
-        if (clicked(px + 8, y, SIDEBAR_W - 6, 17)) { favouritesOnly = true; category = null; editing = null; scroll = 0; }
+        if (sideClicked(y)) { favouritesOnly = true; category = null; editing = null; scroll = 0; }
         y = sideItem(g, y, "♥ Favourites", String.valueOf(favs), editing == null && favouritesOnly);
         for (Category c : Category.values()) {
             long total = Modules.all().stream().filter(m -> m.category == c).count();
             if (total == 0) continue;
             long en = Modules.all().stream().filter(m -> m.category == c && m.isEnabled()).count();
-            if (clicked(px + 8, y, SIDEBAR_W - 6, 17)) { category = c; favouritesOnly = false; editing = null; scroll = 0; }
+            if (sideClicked(y)) { category = c; favouritesOnly = false; editing = null; scroll = 0; }
             y = sideItem(g, y, c.label, en + "/" + total, editing == null && !favouritesOnly && category == c);
         }
         y += 6;
         sideLabel(g, y, "TOOLS"); y += 12;
-        if (clicked(px + 8, y, SIDEBAR_W - 6, 17)) minecraft.gui.setScreen(new HudEditorScreen(this));
+        if (sideClicked(y)) minecraft.gui.setScreen(new HudEditorScreen(this));
         y = sideItem(g, y, "✥ Edit HUD", null, false);
-        if (clicked(px + 8, y, SIDEBAR_W - 6, 17)) { for (HudModule m : Modules.hud()) m.resetPosition(); ConfigStore.save(); }
+        if (sideClicked(y)) { for (HudModule m : Modules.hud()) m.resetPosition(); ConfigStore.save(); }
         y = sideItem(g, y, "↺ Reset HUD layout", null, false);
         y += 6;
         sideLabel(g, y, "CLIENT"); y += 12;
-        if (clicked(px + 8, y, SIDEBAR_W - 6, 17)) { waitingMenuKey = true; waitingKey = null; }
+        if (sideClicked(y)) { waitingMenuKey = true; waitingKey = null; }
         y = sideItem(g, y, "Menu key", waitingMenuKey ? "press..." : Input.keyName(ConfigStore.menuKey()), waitingMenuKey);
-        if (clicked(px + 8, y, SIDEBAR_W - 6, 17)) { ConfigStore.customServerScreen = !ConfigStore.customServerScreen; ConfigStore.save(); }
+        if (sideClicked(y)) { ConfigStore.customServerScreen = !ConfigStore.customServerScreen; ConfigStore.save(); }
         y = sideItem(g, y, "Server list", ConfigStore.customServerScreen ? "GenX" : "Vanilla", false);
-        if (clicked(px + 8, y, SIDEBAR_W - 6, 17)) { ConfigStore.pauseMenuExtras = !ConfigStore.pauseMenuExtras; ConfigStore.save(); }
-        sideItem(g, y, "Pause extras", ConfigStore.pauseMenuExtras ? "On" : "Off", false);
+        if (sideClicked(y)) { ConfigStore.pauseMenuExtras = !ConfigStore.pauseMenuExtras; ConfigStore.save(); }
+        y = sideItem(g, y, "Pause extras", ConfigStore.pauseMenuExtras ? "On" : "Off", false);
+        g.disableScissor();
+        int contentH = y - start, viewH = sideBottom - sideTop;
+        sideScroll = Math.max(0, Math.min(sideScroll, Math.max(0, contentH - viewH + 4)));
+        if (contentH > viewH) {   // thin scrollbar
+            int barH = Math.max(12, viewH * viewH / contentH), barY = sideTop + (int) ((viewH - barH) * (sideScroll / Math.max(1, contentH - viewH + 4)));
+            g.fill(px + SIDEBAR_W + 3, barY, px + SIDEBAR_W + 4, barY + barH, Theme.ACCENT);
+        }
         Gfx.text(g, Input.keyName(ConfigStore.menuKey()).toLowerCase(Locale.ROOT) + " to close", px + 12, py + ph - 14, Theme.TEXT_DIM);
         g.fill(px + SIDEBAR_W + 6, py + HEADER_H + 6, px + SIDEBAR_W + 7, py + ph - 8, Theme.LINE);
     }

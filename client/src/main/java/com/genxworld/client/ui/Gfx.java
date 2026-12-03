@@ -83,11 +83,10 @@ public final class Gfx {
         g.blit(RenderPipelines.GUI_TEXTURED, WORDMARK, x, y, 0f, 0f, w, h, WORDMARK_W, WORDMARK_H, WORDMARK_W, WORDMARK_H);
     }
 
-    /** "GENX CLIENT" watermark in the bottom-right corner, like other clients' branding. */
+    /** "GENX CLIENT" watermark in the top-right corner (free on the title and pause screens). */
     public static void watermark(GuiGraphicsExtractor g, int screenW, int screenH) {
-        int w = 120;
-        int h = Math.round(w * WORDMARK_H / (float) WORDMARK_W);
-        wordmark(g, screenW - w - 6, screenH - h - 4, w);
+        int w = Math.min(110, screenW / 5);
+        wordmark(g, screenW - w - 6, 6, w);
     }
 
     public static boolean inside(double mx, double my, int x, int y, int w, int h) {

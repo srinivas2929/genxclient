@@ -294,7 +294,6 @@ public class ServersScreen extends Screen {
         }
 
         super.extractRenderState(g, mouseX, mouseY, delta);
-        Gfx.watermark(g, width, height);
     }
 
     private void drawRow(GuiGraphicsExtractor g, ServerData d, int x, int y, int w, boolean sel, boolean hover, boolean ghost) {

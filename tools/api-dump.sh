@@ -18,8 +18,8 @@ while read -r c; do
     echo "### MISSING $c  -> candidates: $(grep -E "\.${simple}\$|\.${simple}[A-Z]?[a-z]*\$" "$out/all-classes.txt" | head -5 | tr '\n' ' ')" >> "$out/signatures.txt"
   fi
 done < "$out/imports.txt"
-# extra classes the code relies on indirectly
-for c in net.minecraft.world.entity.EntityTypes net.minecraft.client.gui.screens.multiplayer.ServerSelectionList; do
-  grep -qx "$c" "$out/all-classes.txt" && javap -cp "$CP" -p "$c" >> "$out/signatures.txt" 2>&1
-done
+# whole packages the client UI and input code touch (signatures only, no code)
+grep -E '^(net\.minecraft\.client\.gui(\.components|\.screens|\.screens\.multiplayer|\.components\.events)?\.[A-Z][A-Za-z0-9$]*|com\.mojang\.blaze3d\.platform\.[A-Z][A-Za-z0-9$]*|net\.minecraft\.client\.input\.[A-Z][A-Za-z0-9$]*|net\.minecraft\.client\.(KeyMapping|MouseHandler|KeyboardHandler|ToggleKeyMapping|Screenshot|DeltaTracker|Camera)|net\.minecraft\.util\.Util|net\.minecraft\.world\.entity\.EntityTypes|net\.minecraft\.client\.renderer\.(RenderPipelines|LevelRenderer)|net\.minecraft\.client\.gui\.render\.[A-Za-z0-9.$]+)$' "$out/all-classes.txt" | grep -vE '\$[0-9]+$' > "$out/wide.txt"
+: > "$out/wide-signatures.txt"
+xargs -a "$out/wide.txt" -n 40 javap -cp "$CP" -p >> "$out/wide-signatures.txt" 2>&1
 grep -c . "$out/all-classes.txt"; grep '### MISSING' "$out/signatures.txt" || true

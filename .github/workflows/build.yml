@@ -80,21 +80,21 @@ jobs:
       - name: In-game self-test (real Minecraft client on a virtual screen)
         id: audit
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libgl1-mesa-dri libglx-mesa0 libegl1 mesa-vulkan-drivers libvulkan1 mesa-utils >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libgl1-mesa-dri libglx-mesa0 libegl1 mesa-vulkan-drivers libvulkan1 mesa-utils vulkan-tools >/dev/null
           mkdir -p shots
-          Xvfb :99 -screen 0 1280x720x24 +extension GLX +render -noreset >/dev/null 2>&1 &
+          Xvfb :99 -screen 0 1024x600x24 +extension GLX +render -noreset >/dev/null 2>&1 &
           XPID=$!
           export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe SDL_VIDEODRIVER=x11 GENX_AUDIT=1
-          sleep 2; glxinfo -B 2>/dev/null | head -5 || true
+          sleep 2; glxinfo -B 2>&1 | head -8 | tee glxinfo.txt || true; vulkaninfo --summary 2>&1 | grep -iE 'deviceName|driverName|surface' | head -5 | tee -a glxinfo.txt || true
           ( i=0; while true; do sleep 3; i=$((i+1)); import -window root -quality 70 "shots/$(printf %03d $i).jpg" 2>/dev/null; done ) >/dev/null 2>&1 &
           SPID=$!
-          timeout 900 gradle :client:runClient ${{ steps.v.outputs.args }} > audit.log 2>&1 || true
+          timeout 600 gradle :client:runClient ${{ steps.v.outputs.args }} > audit.log 2>&1 || true
           kill $SPID $XPID 2>/dev/null || true
           grep -E "GENX-AUDIT|GenX|Mixin apply|InjectionError|InvalidInjection|Critical injection|Exception|Caused by" audit.log | head -200 || true
           # publish the evidence to a branch (artifacts are not always reachable)
-          mkdir -p evidence && cp audit.log evidence/ && ls shots | awk 'NR%2==0' | head -150 | xargs -I{} cp shots/{} evidence/ 2>/dev/null || true
+          mkdir -p evidence && cp audit.log glxinfo.txt evidence/ 2>/dev/null; cp audit.log evidence/ && ls shots | awk 'NR%2==0' | head -150 | xargs -I{} cp shots/{} evidence/ 2>/dev/null || true
           ( cd evidence && git init -q && git checkout -q -b ci-selftest && git add -A \
             && git -c user.name=ci -c user.email=ci@genxworld.in commit -qm "self-test ${GITHUB_SHA}" \
             && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-selftest ) || true

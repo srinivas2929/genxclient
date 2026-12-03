@@ -15,7 +15,7 @@
   "mixins": ["genxclient.mixins.json"],
   "suggests": { "genxperformance": "*" },
   "depends": {
-    "fabricloader": ">=${loader_version}",
+    "fabricloader": ">=0.17.0",
     "minecraft": "~${minecraft_version}",
     "java": ">=25"
   }

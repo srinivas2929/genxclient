@@ -25,7 +25,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.2.1'
+          gradle-version: current
 
       - name: Resolve Fabric versions
         id: v
@@ -34,8 +34,11 @@ jobs:
           MC=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
           curl -fsSL https://meta.fabricmc.net/v2/versions/game | jq -r '.[0:8][] | "\(.version) stable=\(.stable)"'
           LOADER=$(curl -fsSL https://meta.fabricmc.net/v2/versions/loader | jq -r '[.[] | select(.stable)][0].version')
-          LOOM=$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-loom/net.fabricmc.fabric-loom.gradle.plugin/maven-metadata.xml | grep -oP '(?<=<release>)[^<]+' || true)
-          if [ -z "$LOOM" ]; then LOOM=$(curl -fsSL https://maven.fabricmc.net/fabric-loom/fabric-loom.gradle.plugin/maven-metadata.xml | grep -oP '(?<=<release>)[^<]+'); fi
+          META=$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-loom/net.fabricmc.fabric-loom.gradle.plugin/maven-metadata.xml)
+          # newest stable Loom; fall back to the newest pre-release if no stable one exists yet
+          LOOM=$(echo "$META" | grep -oP '(?<=<version>)[^<]+' | grep -viE 'alpha|beta|snapshot|rc' | sort -V | tail -1)
+          if [ -z "$LOOM" ]; then LOOM=$(echo "$META" | grep -oP '(?<=<release>)[^<]+'); fi
+          gradle --version | grep -E '^Gradle'
           echo "Minecraft $MC | loader $LOADER | loom $LOOM"
           echo "args=-Ploader_version=$LOADER -Ploom_version=$LOOM" >> "$GITHUB_OUTPUT"
 

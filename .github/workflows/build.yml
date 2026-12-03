@@ -1,0 +1,85 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+
+      - name: Resolve Fabric versions
+        id: v
+        run: |
+          set -e
+          MC=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+          curl -fsSL https://meta.fabricmc.net/v2/versions/game | jq -r '.[0:8][] | "\(.version) stable=\(.stable)"'
+          LOADER=$(curl -fsSL https://meta.fabricmc.net/v2/versions/loader | jq -r '[.[] | select(.stable)][0].version')
+          LOOM=$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-loom/net.fabricmc.fabric-loom.gradle.plugin/maven-metadata.xml | grep -oP '(?<=<release>)[^<]+' || true)
+          if [ -z "$LOOM" ]; then LOOM=$(curl -fsSL https://maven.fabricmc.net/fabric-loom/fabric-loom.gradle.plugin/maven-metadata.xml | grep -oP '(?<=<release>)[^<]+'); fi
+          echo "Minecraft $MC | loader $LOADER | loom $LOOM"
+          echo "args=-Ploader_version=$LOADER -Ploom_version=$LOOM" >> "$GITHUB_OUTPUT"
+
+      - name: Build both mods
+        run: gradle build --stacktrace ${{ steps.v.outputs.args }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genx-mods
+          path: |
+            client/build/libs/genxclient-*.jar
+            performance/build/libs/genxperformance-*.jar
+          if-no-files-found: error
+
+      - name: In-game self-test (real Minecraft client on a virtual screen)
+        id: audit
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick libgl1-mesa-dri >/dev/null
+          mkdir -p shots
+          Xvfb :99 -screen 0 1280x720x24 & export DISPLAY=:99
+          export LIBGL_ALWAYS_SOFTWARE=1 GENX_AUDIT=1
+          ( i=0; while true; do sleep 2; i=$((i+1)); import -window root "shots/$(printf %03d $i).png" 2>/dev/null; done ) &
+          timeout 1200 gradle :client:runClient ${{ steps.v.outputs.args }} > audit.log 2>&1 || true
+          grep -E "GENX-AUDIT|GenX|Mixin apply|InjectionError|InvalidInjection|Critical injection|Exception" audit.log | head -150 || true
+          grep -q "GENX-AUDIT RESULT PASSED" audit.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: self-test
+          path: |
+            audit.log
+            shots/*.png
+          if-no-files-found: ignore
+
+      - name: Publish release "latest" (main, self-test passed)
+        if: github.ref == 'refs/heads/main' && steps.audit.outcome == 'success'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: GenX mods (latest)
+          prerelease: true
+          body: Automatically built and self-tested against Minecraft 26.3.
+          files: |
+            client/build/libs/genxclient-*.jar
+            performance/build/libs/genxperformance-*.jar

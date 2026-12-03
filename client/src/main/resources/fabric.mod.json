@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "genxclient",
+  "version": "${version}",
+  "name": "GenX Client",
+  "description": "The GenX World client: built-in HUD, PvP, visual and performance modules, GenX menus and a better multiplayer screen.",
+  "authors": ["GenX World"],
+  "contact": { "homepage": "https://genxworld.in" },
+  "license": "All-Rights-Reserved",
+  "icon": "assets/genxclient/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.genxworld.client.GenXClient"]
+  },
+  "mixins": ["genxclient.mixins.json"],
+  "suggests": { "genxperformance": "*" },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25"
+  }
+}

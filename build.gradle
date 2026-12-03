@@ -1,0 +1,46 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+}
+
+subprojects {
+    apply plugin: 'net.fabricmc.fabric-loom'
+
+    group = rootProject.maven_group
+
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+    }
+
+    dependencies {
+        minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+        implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+    }
+
+    java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = 25
+    }
+
+    processResources {
+        def props = ['version': project.version, 'minecraft_version': rootProject.minecraft_version, 'loader_version': rootProject.loader_version]
+        inputs.properties props
+        filesMatching('fabric.mod.json') { expand props }
+    }
+
+    jar { from(rootProject.file('LICENSE')) }
+
+    // CI self-test: launches the real client, walks the GenX screens, then quits.
+    loom {
+        runs {
+            client {
+                if (System.getenv('GENX_AUDIT') == '1') {
+                    property('genxclient.audit', 'true')
+                    property('mixin.debug.countInjections', 'true')
+                }
+            }
+        }
+    }
+}

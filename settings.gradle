@@ -1,0 +1,10 @@
+pluginManagement {
+    repositories {
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+rootProject.name = 'genx-mods'
+include 'client'        // GenX Client: mod menu, HUD tools, GenX menus, server list
+include 'performance'   // GenX Performance: smoother gameplay, works on its own

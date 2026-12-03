@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "genxperformance",
+  "version": "${version}",
+  "name": "GenX Performance",
+  "description": "Smoother, lighter gameplay: far-entity culling, particle-storm limiter and background FPS limiter. Works alone or with Sodium, Lithium and friends.",
+  "authors": ["GenX World"],
+  "contact": { "homepage": "https://genxworld.in" },
+  "license": "All-Rights-Reserved",
+  "icon": "assets/genxperformance/icon.png",
+  "environment": "client",
+  "entrypoints": { "client": ["com.genxworld.perf.GenXPerformance"] },
+  "mixins": ["genxperformance.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25"
+  }
+}

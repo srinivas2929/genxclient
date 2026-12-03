@@ -1,0 +1,7 @@
+/home/runner/.gradle/caches/fabric-loom/26.3/minecraft-extracted_server.jar
+/home/runner/.gradle/caches/fabric-loom/26.3/minecraft-server.jar
+/home/runner/.gradle/caches/fabric-loom/26.3/minecraft-client.jar
+/home/runner/.gradle/caches/fabric-loom/26.3/minecraft-merged.jar
+/home/runner/.gradle/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.3/minecraft-merged-deobf-26.3.jar
+/home/runner/.gradle/caches/modules-2/files-2.1/org.lwjgl/lwjgl/3.4.3/7ab5265a73d8a959ed62332d546536ae6be2f0d5/lwjgl-3.4.3.jar
+

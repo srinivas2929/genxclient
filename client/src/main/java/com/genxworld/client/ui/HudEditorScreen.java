@@ -82,7 +82,8 @@ public class HudEditorScreen extends Screen {
         for (HudModule m : Modules.hud()) {
             if (!m.isEnabled()) continue;
             shown++;
-            m.render(g, font, width, height, true);
+            try { m.render(g, font, width, height, true); }
+            catch (Throwable t) { continue; }   // one broken element must never take the editor down
             int x = m.screenX(width), y = m.screenY(height);
             boolean h = m == hovered;
             Gfx.outline(g, x - 2, y - 2, m.drawnW + 4, m.drawnH + 4, h ? Theme.ACCENT : 0x70FFFFFF);

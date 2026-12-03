@@ -112,6 +112,7 @@ public final class PvpModules {
     abstract static class ItemCounter extends HudModule {
         private final Item item;
         private final String label;
+        private ItemStack icon;
         ItemCounter(String id, String name, String glyph, String desc, Item item, String label, double x, double y) {
             super(id, name, Category.PVP, glyph, desc, false, x, y);
             this.item = item; this.label = label;
@@ -129,7 +130,14 @@ public final class PvpModules {
             else return null;
             int w = 22 + f.width(n + " " + label), h = 18;
             if (background.on()) g.fill(0, 0, w, h, 0x8C000000);
-            g.item(new ItemStack(item), 1, 1);
+            // Item icons need a loaded world (item components are bound when a world joins).
+            // In the HUD editor on the title screen, draw a placeholder square instead.
+            if (Minecraft.getInstance().level != null) {
+                if (icon == null) icon = new ItemStack(item);
+                g.item(icon, 1, 1);
+            } else {
+                g.fill(3, 3, 15, 15, 0xFFE8C24A);
+            }
             g.text(f, n + " " + label, 20, 5, n == 0 ? 0xFFFF5555 : color.argb(), true);
             return new int[]{w, h};
         }

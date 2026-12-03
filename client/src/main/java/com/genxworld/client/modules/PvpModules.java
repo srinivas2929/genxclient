@@ -6,7 +6,7 @@ import com.genxworld.client.module.Modules;
 import com.genxworld.client.module.Setting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -71,7 +71,7 @@ public final class PvpModules {
         final Setting.Int decimals = add(new Setting.Int("Decimals", 2, 0, 3, 1, ""));
         public Reach() { super("reach", "Reach Display", Category.PVP, "3.0", "Shows the distance of your last hit.", false, 0.45, 0.62); }
         @Override public void onTick(Minecraft mc) { Combat.tick(mc); }
-        @Override protected int[] draw(GuiGraphics g, Font f, boolean preview) {
+        @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             boolean fresh = Combat.lastReach >= 0 && System.currentTimeMillis() - Combat.lastReachAt < 3000;
             if (!fresh && !preview) return textBox(g, f, "Reach -");
             double r = fresh ? Combat.lastReach : 2.94;
@@ -82,7 +82,7 @@ public final class PvpModules {
     public static final class Combo extends HudModule {
         public Combo() { super("combo", "Combo Counter", Category.PVP, "x3", "Counts hits landed in a row without getting hit.", false, 0.45, 0.66); }
         @Override public void onTick(Minecraft mc) { Combat.tick(mc); }
-        @Override protected int[] draw(GuiGraphics g, Font f, boolean preview) {
+        @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             int c = preview && Combat.combo == 0 ? 3 : Combat.combo;
             return textBox(g, f, c == 0 ? "No combo" : c + " Combo");
         }
@@ -91,20 +91,20 @@ public final class PvpModules {
     public static final class TargetHud extends HudModule {
         public TargetHud() { super("target", "Target HUD", Category.PVP, "♥", "Shows the name and health of the player you are fighting.", false, 0.55, 0.45); }
         @Override public void onTick(Minecraft mc) { Combat.tick(mc); }
-        @Override protected int[] draw(GuiGraphics g, Font f, boolean preview) {
+        @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             LivingEntity t = Combat.target;
             String name; float hp, max;
             if (t == null) { if (!preview) return null; name = "Opponent"; hp = 14; max = 20; }
             else { name = t.getName().getString(); hp = t.getHealth(); max = t.getMaxHealth(); }
             int w = Math.max(110, f.width(name) + 12), h = 30;
             if (background.on()) { g.fill(0, 0, w, h, 0xB0000000); g.fill(0, 0, 2, h, 0xFF8BE33A); }
-            g.drawString(f, name, 6, 5, color.argb(), true);
+            g.text(f, name, 6, 5, color.argb(), true);
             float frac = Math.max(0, Math.min(1, hp / Math.max(1, max)));
             g.fill(6, 18, w - 6, 24, 0xFF2A2A2A);
             int c = frac > 0.5f ? 0xFF8BE33A : frac > 0.25f ? 0xFFFFC23A : 0xFFFF5555;
             g.fill(6, 18, 6 + Math.round((w - 12) * frac), 24, c);
             String hpText = String.format("%.1f ❤", hp / 2f);
-            g.drawString(f, hpText, w - 6 - f.width(hpText), 5, 0xFFFF7777, true);
+            g.text(f, hpText, w - 6 - f.width(hpText), 5, 0xFFFF7777, true);
             return new int[]{w, h};
         }
     }
@@ -116,7 +116,7 @@ public final class PvpModules {
             super(id, name, Category.PVP, glyph, desc, false, x, y);
             this.item = item; this.label = label;
         }
-        @Override protected int[] draw(GuiGraphics g, Font f, boolean preview) {
+        @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             LocalPlayer p = Minecraft.getInstance().player;
             int n = 0;
             if (p != null) {
@@ -129,8 +129,8 @@ public final class PvpModules {
             else return null;
             int w = 22 + f.width(n + " " + label), h = 18;
             if (background.on()) g.fill(0, 0, w, h, 0x8C000000);
-            g.renderItem(new ItemStack(item), 1, 1);
-            g.drawString(f, n + " " + label, 20, 5, n == 0 ? 0xFFFF5555 : color.argb(), true);
+            g.item(new ItemStack(item), 1, 1);
+            g.text(f, n + " " + label, 20, 5, n == 0 ? 0xFFFF5555 : color.argb(), true);
             return new int[]{w, h};
         }
     }

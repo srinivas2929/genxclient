@@ -4,7 +4,7 @@ import com.genxworld.client.config.ConfigStore;
 import com.genxworld.client.module.HudModule;
 import com.genxworld.client.module.Modules;
 import com.genxworld.client.util.Input;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -27,7 +27,7 @@ public class HudEditorScreen extends Screen {
     protected void init() {
         int y = height - 28, w = 90;
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 - w - w / 2 - 4, y, w, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Mod menu"), b -> minecraft.setScreen(new ModMenuScreen(parent))).bounds(width / 2 - w / 2, y, w, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Mod menu"), b -> minecraft.gui.setScreen(new ModMenuScreen(parent))).bounds(width / 2 - w / 2, y, w, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Reset layout"), b -> { for (HudModule m : Modules.hud()) m.resetPosition(); })
             .bounds(width / 2 + w / 2 + 4, y, w, 20).build());
     }
@@ -37,7 +37,7 @@ public class HudEditorScreen extends Screen {
     @Override
     public void onClose() {
         ConfigStore.save();
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     private HudModule at(double x, double y) {
@@ -56,7 +56,7 @@ public class HudEditorScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         mouse.update();
         g.fill(0, 0, width, height, 0x40000000);
         // centre guides
@@ -90,7 +90,7 @@ public class HudEditorScreen extends Screen {
                 String label = m.name + "  " + m.scale.v() + "%";
                 int ly = y - 13 < 0 ? y + m.drawnH + 4 : y - 13;
                 g.fill(x - 2, ly - 1, x + font.width(label) + 4, ly + 10, 0xC0000000);
-                g.drawString(font, label, x + 1, ly + 1, Theme.ACCENT, false);
+                g.text(font, label, x + 1, ly + 1, Theme.ACCENT, false);
             }
         }
         String hint = shown == 0 ? "No HUD mods are enabled — enable some in the mod menu."
@@ -98,7 +98,7 @@ public class HudEditorScreen extends Screen {
         int hw = font.width(hint) + 16;
         Gfx.panel(g, width / 2 - hw / 2, 8, hw, 18, 0xC0000000);
         Gfx.centered(g, hint, width / 2, 13, Theme.TEXT);
-        super.render(g, mouseX, mouseY, delta);
+        super.extractRenderState(g, mouseX, mouseY, delta);
     }
 
     private void move(HudModule m, int x, int y) {

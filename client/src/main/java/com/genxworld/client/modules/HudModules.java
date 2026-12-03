@@ -6,7 +6,7 @@ import com.genxworld.client.module.Setting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -38,12 +38,12 @@ public final class HudModules {
 
     public static final class Fps extends HudModule {
         public Fps() { super("fps", "FPS", "60", "Shows your frames per second.", true, 0.005, 0.008); }
-        @Override protected int[] draw(GuiGraphics g, Font f, boolean preview) { return textBox(g, f, mc().getFps() + " FPS"); }
+        @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) { return textBox(g, f, mc().getFps() + " FPS"); }
     }
 
     public static final class Ping extends HudModule {
         public Ping() { super("ping", "Ping", "ms", "Shows your connection latency to the server.", false, 0.005, 0.088); }
-        @Override protected int[] draw(GuiGraphics g, Font f, boolean preview) {
+        @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             Minecraft mc = mc();
             if (mc.player == null || mc.getConnection() == null) return preview ? textBox(g, f, "42 ms") : null;
             PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
@@ -56,7 +56,7 @@ public final class HudModules {
         final Setting.Bool showNether = add(new Setting.Bool("Nether/Overworld conversion", false));
         final Setting.Bool facing = add(new Setting.Bool("Show facing direction", true));
         public Coordinates() { super("coordinates", "Coordinates", "XYZ", "Shows your X / Y / Z position.", false, 0.005, 0.128); }
-        @Override protected int[] draw(GuiGraphics g, Font f, boolean preview) {
+        @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             LocalPlayer p = mc().player;
             if (p == null) return preview ? textBox(g, f, "XYZ 120 64 -340") : null;
             String s = String.format("XYZ %d %d %d", p.getBlockX(), p.getBlockY(), p.getBlockZ());
@@ -94,7 +94,7 @@ public final class HudModules {
     public static final class Cps extends HudModule {
         final Setting.Bool showRight = add(new Setting.Bool("Show right clicks", true));
         public Cps() { super("cps", "CPS", "CPS", "Clicks per second for left and right mouse buttons.", true, 0.005, 0.048); }
-        @Override protected int[] draw(GuiGraphics g, Font f, boolean preview) {
+        @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             return textBox(g, f, showRight.on() ? Clicks.left() + " | " + Clicks.right() + " CPS" : Clicks.left() + " CPS");
         }
     }
@@ -106,13 +106,13 @@ public final class HudModules {
         final Setting.Color pressed = add(new Setting.Color("Pressed colour", 1));
         public Keystrokes() { super("keystrokes", "Keystrokes", "WASD", "Shows WASD, mouse and space presses live.", true, 0.005, 0.62); }
 
-        private void key(GuiGraphics g, Font f, int x, int y, int w, int h, String label, boolean down) {
+        private void key(GuiGraphicsExtractor g, Font f, int x, int y, int w, int h, String label, boolean down) {
             g.fill(x, y, x + w, y + h, down ? (pressed.argb() & 0x00FFFFFF) | 0xCC000000 : 0x8C000000);
             int c = down ? 0xFF0B1208 : color.argb();
-            g.drawString(f, label, x + (w - f.width(label)) / 2, y + (h - 8) / 2, c, !down);
+            g.text(f, label, x + (w - f.width(label)) / 2, y + (h - 8) / 2, c, !down);
         }
 
-        @Override protected int[] draw(GuiGraphics g, Font f, boolean preview) {
+        @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             var o = mc().options;
             int k = 22, gap = 2, row = 0;
             key(g, f, k + gap, 0, k, k, label(o.keyUp, "W"), o.keyUp.isDown());
@@ -145,7 +145,7 @@ public final class HudModules {
         final Setting.Choice mode = add(new Setting.Choice("Durability", 0, "Percent", "Remaining", "Hidden"));
         final Setting.Bool hand = add(new Setting.Bool("Show held item", true));
         public ArmorStatus() { super("armor", "Armor Status", "⛨", "Shows your armour and its durability.", true, 0.90, 0.70); }
-        @Override protected int[] draw(GuiGraphics g, Font f, boolean preview) {
+        @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             LocalPlayer p = mc().player;
             if (p == null) return preview ? textBox(g, f, "Armor 100%") : null;
             List<ItemStack> items = new ArrayList<>();
@@ -158,17 +158,17 @@ public final class HudModules {
             int y = 0, w = 18;
             for (ItemStack st : items) {
                 if (background.on()) g.fill(0, y, 18, y + 18, 0x55000000);
-                g.renderItem(st, 1, y + 1);
+                g.item(st, 1, y + 1);
                 if (st.isDamageableItem() && mode.index() != 2) {
                     int max = st.getMaxDamage(), left = max - st.getDamageValue();
                     float frac = left / (float) Math.max(1, max);
                     int c = frac > 0.5f ? 0xFF8BE33A : frac > 0.2f ? 0xFFFFC23A : 0xFFFF5555;
                     String t = mode.index() == 0 ? Math.round(frac * 100) + "%" : String.valueOf(left);
-                    g.drawString(f, t, 21, y + 5, c, true);
+                    g.text(f, t, 21, y + 5, c, true);
                     w = Math.max(w, 21 + f.width(t));
                 } else if (st.getCount() > 1) {
                     String t = "x" + st.getCount();
-                    g.drawString(f, t, 21, y + 5, color.argb(), true);
+                    g.text(f, t, 21, y + 5, color.argb(), true);
                     w = Math.max(w, 21 + f.width(t));
                 }
                 y += 19;
@@ -179,7 +179,7 @@ public final class HudModules {
 
     public static final class PotionEffects extends HudModule {
         public PotionEffects() { super("potions", "Potion Effects", "⚗", "Lists active effects with remaining time.", true, 0.88, 0.30); }
-        @Override protected int[] draw(GuiGraphics g, Font f, boolean preview) {
+        @Override protected int[] draw(GuiGraphicsExtractor g, Font f, boolean preview) {
             LocalPlayer p = mc().player;
             List<String[]> lines = new ArrayList<>();
             List<Integer> colors = new ArrayList<>();
@@ -203,8 +203,8 @@ public final class HudModules {
             for (int i = 0; i < lines.size(); i++) {
                 if (background.on()) g.fill(0, y, w, y + 13, 0x8C000000);
                 g.fill(0, y, 2, y + 13, colors.get(i));
-                g.drawString(f, lines.get(i)[0], 5, y + 3, color.argb(), true);
-                g.drawString(f, lines.get(i)[1], w - 3 - f.width(lines.get(i)[1]), y + 3, 0xFFAAAAAA, true);
+                g.text(f, lines.get(i)[0], 5, y + 3, color.argb(), true);
+                g.text(f, lines.get(i)[1], w - 3 - f.width(lines.get(i)[1]), y + 3, 0xFFAAAAAA, true);
                 y += 14;
             }
             return new int[]{w, y - 1};

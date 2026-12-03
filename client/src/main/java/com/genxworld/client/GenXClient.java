@@ -33,8 +33,8 @@ public final class GenXClient implements ClientModInitializer {
     public static void tick(Minecraft mc) {
         Input.tick();
         if (Input.pressed(ConfigStore.menuKey())) {
-            if (mc.screen == null) mc.setScreen(new ModMenuScreen(null));
-            else if (mc.screen instanceof ModMenuScreen m && !m.isTyping()) m.onClose();
+            if (mc.gui.screen() == null) mc.gui.setScreen(new ModMenuScreen(null));
+            else if (mc.gui.screen() instanceof ModMenuScreen m && !m.isTyping()) m.onClose();
         }
         for (Module m : Modules.all()) {
             if (m.isEnabled()) {

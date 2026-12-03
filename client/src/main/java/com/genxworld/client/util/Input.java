@@ -1,14 +1,15 @@
 package com.genxworld.client.util;
 
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
 
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Raw keyboard/mouse polling straight from GLFW. Deliberately independent of
- * Minecraft's input classes (which changed shape in recent versions).
- * Must be called on the render/client thread (which owns the GL context).
+ * Keyboard/mouse polling through Minecraft's own input layer. Minecraft 26.3
+ * runs on SDL instead of GLFW, so key codes are always the
+ * {@link InputConstants} {@code KEY_*} values, never raw GLFW constants.
  */
 public final class Input {
     private static final Map<Integer, Boolean> prev = new HashMap<>();
@@ -16,17 +17,13 @@ public final class Input {
 
     private Input() {}
 
-    private static long window() { return GLFW.glfwGetCurrentContext(); }
-
     public static boolean keyDown(int key) {
-        long w = window();
-        return w != 0 && key > 0 && GLFW.glfwGetKey(w, key) == GLFW.GLFW_PRESS;
+        if (key <= 0) return false;
+        try { return InputConstants.isKeyDown(key); } catch (Throwable t) { return false; }
     }
 
-    public static boolean mouseDown(int button) {
-        long w = window();
-        return w != 0 && GLFW.glfwGetMouseButton(w, button) == GLFW.GLFW_PRESS;
-    }
+    public static boolean leftMouseDown() { return Minecraft.getInstance().mouseHandler.isLeftPressed(); }
+    public static boolean rightMouseDown() { return Minecraft.getInstance().mouseHandler.isRightPressed(); }
 
     /** Snapshot tracked keys once per tick for edge detection. */
     public static void tick() {
@@ -43,7 +40,7 @@ public final class Input {
     /** Per-screen mouse tracker: call {@link #update()} once per frame. */
     public static final class Mouse {
         private boolean l, r, pl, pr;
-        public void update() { pl = l; pr = r; l = mouseDown(GLFW.GLFW_MOUSE_BUTTON_LEFT); r = mouseDown(GLFW.GLFW_MOUSE_BUTTON_RIGHT); }
+        public void update() { pl = l; pr = r; l = leftMouseDown(); r = rightMouseDown(); }
         public boolean leftClicked() { return l && !pl; }
         public boolean leftReleased() { return !l && pl; }
         public boolean leftHeld() { return l; }
@@ -51,17 +48,11 @@ public final class Input {
     }
 
     public static String keyName(int key) {
-        String n = GLFW.glfwGetKeyName(key, 0);
-        if (n != null) return n.toUpperCase();
-        return switch (key) {
-            case GLFW.GLFW_KEY_RIGHT_SHIFT -> "RIGHT SHIFT";
-            case GLFW.GLFW_KEY_LEFT_SHIFT -> "LEFT SHIFT";
-            case GLFW.GLFW_KEY_RIGHT_CONTROL -> "RIGHT CTRL";
-            case GLFW.GLFW_KEY_LEFT_ALT -> "LEFT ALT";
-            case GLFW.GLFW_KEY_RIGHT_ALT -> "RIGHT ALT";
-            case GLFW.GLFW_KEY_INSERT -> "INSERT";
-            case GLFW.GLFW_KEY_TAB -> "TAB";
-            default -> key <= 0 ? "NONE" : "KEY " + key;
-        };
+        if (key <= 0) return "NONE";
+        try {
+            return InputConstants.Type.KEYBOARD.getOrCreate(key).getDisplayName().getString().toUpperCase();
+        } catch (Throwable t) {
+            return "KEY " + key;
+        }
     }
 }

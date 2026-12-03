@@ -11,7 +11,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,7 +21,7 @@ import java.nio.file.StandardCopyOption;
 /** Persists module states, settings and HUD layout to config/genxclient.json. */
 public final class ConfigStore {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static int menuKey = GLFW.GLFW_KEY_RIGHT_SHIFT;
+    private static int menuKey = InputConstants.KEY_RSHIFT;
     public static boolean customServerScreen = true;
     public static boolean pauseMenuExtras = true;
 

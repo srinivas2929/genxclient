@@ -6,6 +6,8 @@
   "client": [
     "MinecraftMixin",
     "GuiMixin",
+    "HudMixin",
+    "CameraMixin",
     "GameRendererMixin",
     "OptionInstanceMixin",
     "OptionsMixin",

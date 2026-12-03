@@ -1,9 +1,9 @@
 package com.genxworld.client.ui;
 
 import com.genxworld.client.GenXClient;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -26,8 +26,8 @@ public final class MenuExtras {
         Minecraft mc = Minecraft.getInstance();
         int w = 74, gap = 4, total = 4 * w + 3 * gap, x = (width - total) / 2, y = height - 30;
         return List.of(
-            button("Mods", "GenX Client mods (Right Shift)", x, y, w, b -> mc.setScreen(new ModMenuScreen(self))),
-            button("Edit HUD", "Drag your HUD elements around", x + (w + gap), y, w, b -> mc.setScreen(new HudEditorScreen(self))),
+            button("Mods", "GenX Client mods (Right Shift)", x, y, w, b -> mc.gui.setScreen(new ModMenuScreen(self))),
+            button("Edit HUD", "Drag your HUD elements around", x + (w + gap), y, w, b -> mc.gui.setScreen(new HudEditorScreen(self))),
             button("Screenshots", "Open your screenshots folder", x + 2 * (w + gap), y, w,
                 b -> Util.getPlatform().openPath(mc.gameDirectory.toPath().resolve("screenshots"))),
             button("genxworld.in", "Open the GEN X WORLD website", x + 3 * (w + gap), y, w,
@@ -35,7 +35,7 @@ public final class MenuExtras {
         );
     }
 
-    public static void renderPauseBranding(GuiGraphics g, int width, int height) {
+    public static void renderPauseBranding(GuiGraphicsExtractor g, int width, int height) {
         Gfx.watermark(g, width, height);
     }
 
@@ -43,11 +43,11 @@ public final class MenuExtras {
         Minecraft mc = Minecraft.getInstance();
         return List.of(
             button("Play GEN X WORLD", "Join " + GenXClient.SERVER_IP, 6, 6, 130, b -> joinGenX(self)),
-            button("GenX Mods", "Open the GenX Client mod menu", 140, 6, 74, b -> mc.setScreen(new ModMenuScreen(self)))
+            button("GenX Mods", "Open the GenX Client mod menu", 140, 6, 74, b -> mc.gui.setScreen(new ModMenuScreen(self)))
         );
     }
 
-    public static void renderTitleBranding(GuiGraphics g, int width, int height) {
+    public static void renderTitleBranding(GuiGraphicsExtractor g, int width, int height) {
         Gfx.watermark(g, width, height);
     }
 

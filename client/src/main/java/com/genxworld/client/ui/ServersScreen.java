@@ -4,14 +4,14 @@ import com.genxworld.client.GenXClient;
 import com.genxworld.client.util.Input;
 import com.genxworld.client.util.PinnedServer;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.multiplayer.DirectJoinServerScreen;
-import net.minecraft.client.gui.screens.multiplayer.ManageServerScreen;
+import net.minecraft.client.gui.screens.DirectJoinServerScreen;
+import net.minecraft.client.gui.screens.ManageServerScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
@@ -97,7 +97,7 @@ public class ServersScreen extends Screen {
         updateButtons();
     }
 
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
 
     @Override
     public void removed() {
@@ -168,20 +168,20 @@ public class ServersScreen extends Screen {
 
     private void directConnect() {
         editing = new ServerData(I18n.get("selectServer.defaultName"), "", ServerData.Type.OTHER);
-        minecraft.setScreen(new DirectJoinServerScreen(this, ok -> {
-            if (ok) connect(editing); else minecraft.setScreen(this);
+        minecraft.gui.setScreen(new DirectJoinServerScreen(this, ok -> {
+            if (ok) connect(editing); else minecraft.gui.setScreen(this);
         }, editing));
     }
 
     private void addServer() {
         editing = new ServerData(I18n.get("selectServer.defaultName"), "", ServerData.Type.OTHER);
-        minecraft.setScreen(new ManageServerScreen(this, Component.translatable("manageServer.add.title"), ok -> {
+        minecraft.gui.setScreen(new ManageServerScreen(this, Component.translatable("manageServer.add.title"), ok -> {
             if (ok && !PinnedServer.isPinned(editing)) {
                 servers.add(editing, false);
                 servers.save();
                 selected = servers.size() - 1;
             }
-            minecraft.setScreen(this);
+            minecraft.gui.setScreen(this);
         }, editing));
     }
 
@@ -190,23 +190,23 @@ public class ServersScreen extends Screen {
         if (d == null || PinnedServer.isPinned(d)) return;
         editing = new ServerData(d.name, d.ip, ServerData.Type.OTHER);
         editing.copyFrom(d);
-        minecraft.setScreen(new ManageServerScreen(this, Component.translatable("manageServer.edit.title"), ok -> {
+        minecraft.gui.setScreen(new ManageServerScreen(this, Component.translatable("manageServer.edit.title"), ok -> {
             if (ok) {
                 d.copyNameIconFrom(editing);
                 d.ip = editing.ip;
                 servers.save();
                 pinged.remove(d);
             }
-            minecraft.setScreen(this);
+            minecraft.gui.setScreen(this);
         }, editing));
     }
 
     private void deleteSelected() {
         ServerData d = selectedData();
         if (d == null || PinnedServer.isPinned(d)) return;
-        minecraft.setScreen(new ConfirmScreen(ok -> {
+        minecraft.gui.setScreen(new ConfirmScreen(ok -> {
             if (ok) { servers.remove(d); servers.save(); selected = -1; }
-            minecraft.setScreen(this);
+            minecraft.gui.setScreen(this);
         }, Component.translatable("selectServer.deleteQuestion"), Component.translatable("selectServer.deleteWarning", d.name),
             Component.translatable("selectServer.deleteButton"), CommonComponents.GUI_CANCEL));
     }
@@ -219,12 +219,12 @@ public class ServersScreen extends Screen {
     // ------------------------------------------------------------------ rendering + input
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         mouse.update();
         Gfx.logo(g, lx, 6, 20);
-        g.drawString(font, title, lx + 26, 12, Theme.TEXT, true);
+        g.text(font, title, lx + 26, 12, Theme.TEXT, true);
         String count = servers.size() + " servers";
-        g.drawString(font, count, lx + lw - font.width(count), 12, Theme.TEXT_DIM, false);
+        g.text(font, count, lx + lw - font.width(count), 12, Theme.TEXT_DIM, false);
 
         List<Integer> vis = visible();
         int content = vis.size() * ROW_H, viewH = bottom - top;
@@ -291,11 +291,11 @@ public class ServersScreen extends Screen {
             g.fill(lx + lw + 3, barY, lx + lw + 5, barY + barH, Theme.ACCENT);
         }
 
-        super.render(g, mouseX, mouseY, delta);
+        super.extractRenderState(g, mouseX, mouseY, delta);
         Gfx.watermark(g, width, height);
     }
 
-    private void drawRow(GuiGraphics g, ServerData d, int x, int y, int w, boolean sel, boolean hover, boolean ghost) {
+    private void drawRow(GuiGraphicsExtractor g, ServerData d, int x, int y, int w, boolean sel, boolean hover, boolean ghost) {
         boolean pinned = PinnedServer.isPinned(d);
         if (ghost) { g.fill(x, y, x + w, y + ROW_H - 2, 0x30FFFFFF); return; }
         g.fill(x, y, x + w, y + ROW_H - 2, sel ? 0xC0101810 : hover ? 0x40FFFFFF : 0x00000000);
@@ -312,33 +312,33 @@ public class ServersScreen extends Screen {
             pose.pushMatrix();
             pose.translate(ix + 16, iy + 16);
             pose.scale(2f, 2f);
-            g.drawString(font, letter, -font.width(letter) / 2, -4, 0xFFFFFFFF, true);
+            g.text(font, letter, -font.width(letter) / 2, -4, 0xFFFFFFFF, true);
             pose.popMatrix();
         }
         int tx = ix + 38, tw = w - (tx - x) - 70;
-        g.drawString(font, d.name, tx, y + 3, 0xFFFFFFFF, true);
+        g.text(font, d.name, tx, y + 3, 0xFFFFFFFF, true);
         if (pinned) {
             int bx = tx + font.width(d.name) + 6;
             g.fill(bx, y + 2, bx + font.width("OFFICIAL") + 6, y + 12, Theme.ACCENT);
-            g.drawString(font, "OFFICIAL", bx + 3, y + 3, Theme.ACCENT_TEXT, false);
+            g.text(font, "OFFICIAL", bx + 3, y + 3, Theme.ACCENT_TEXT, false);
         }
         if (d.motd != null) {
             List<FormattedCharSequence> lines = font.split(d.motd, Math.max(40, tw + 60));
-            for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawString(font, lines.get(i), tx, y + 14 + i * 10, 0xFFAAAAAA, false);
+            for (int i = 0; i < Math.min(2, lines.size()); i++) g.text(font, lines.get(i), tx, y + 14 + i * 10, 0xFFAAAAAA, false);
         }
         // ping + players (right side)
         String ping;
         int pc;
-        if (d.ping < 0) { ping = d.getState() == ServerData.State.UNREACHABLE ? "offline" : "…"; pc = 0xFF888888; }
+        if (d.ping < 0) { ping = d.state() == ServerData.State.UNREACHABLE ? "offline" : "…"; pc = 0xFF888888; }
         else { ping = d.ping + " ms"; pc = d.ping < 80 ? 0xFF55FF55 : d.ping < 160 ? 0xFFFFC23A : 0xFFFF5555; }
-        g.drawString(font, ping, x + w - 6 - font.width(ping), y + 3, pc, true);
+        g.text(font, ping, x + w - 6 - font.width(ping), y + 3, pc, true);
         if (d.players != null) {
             String pl = d.players.online() + "/" + d.players.max();
-            g.drawString(font, pl, x + w - 6 - font.width(pl), y + 14, 0xFFAAAAAA, false);
+            g.text(font, pl, x + w - 6 - font.width(pl), y + 14, 0xFFAAAAAA, false);
         }
         if (pinned && d.ip != null) {
             String ip = GenXClient.SERVER_IP;
-            g.drawString(font, ip, x + w - 6 - font.width(ip), y + 25, Theme.ACCENT, false);
+            g.text(font, ip, x + w - 6 - font.width(ip), y + 25, Theme.ACCENT, false);
         }
     }
 }

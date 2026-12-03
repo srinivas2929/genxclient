@@ -6,8 +6,8 @@ import com.genxworld.client.module.Modules;
 import com.genxworld.client.module.Setting;
 import com.genxworld.client.util.Input;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /** Camera / rendering tweaks. Hooks live in the mixin package. */
 public final class VisualModules {
@@ -33,7 +33,7 @@ public final class VisualModules {
     }
 
     public static final class Zoom extends Module {
-        final Setting.Key key = add(new Setting.Key("Zoom key", GLFW.GLFW_KEY_C));
+        final Setting.Key key = add(new Setting.Key("Zoom key", InputConstants.KEY_C));
         final Setting.Int factor = add(new Setting.Int("Zoom amount", 4, 2, 12, 1, "x"));
         final Setting.Bool smooth = add(new Setting.Bool("Smooth camera while zoomed", true));
         private boolean changedSmooth;
@@ -41,7 +41,7 @@ public final class VisualModules {
 
         public boolean zooming() {
             Minecraft mc = Minecraft.getInstance();
-            return isEnabled() && mc.screen == null && Input.keyDown(key.code());
+            return isEnabled() && mc.gui.screen() == null && Input.keyDown(key.code());
         }
 
         /** Multiplier applied to the field of view each frame. */
@@ -67,7 +67,7 @@ public final class VisualModules {
         final Setting.Bool outline = add(new Setting.Bool("Black outline", true));
         public Crosshair() { super("crosshair", "Custom Crosshair", Category.VISUAL, "+", "Replace the crosshair with your own shape and colour.", false); }
 
-        public void render(GuiGraphics g, int sw, int sh) {
+        public void extractRenderState(GuiGraphicsExtractor g, int sw, int sh) {
             int cx = sw / 2, cy = sh / 2, s = size.v(), gp = gap.v(), t = thickness.v();
             int c = color.argb(), half = t / 2;
             int st = style.index();
@@ -85,7 +85,7 @@ public final class VisualModules {
             }
         }
 
-        private void bar(GuiGraphics g, int x, int y, int w, int h, int c) {
+        private void bar(GuiGraphicsExtractor g, int x, int y, int w, int h, int c) {
             if (outline.on()) g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xC0000000);
             g.fill(x, y, x + w, y + h, c);
         }

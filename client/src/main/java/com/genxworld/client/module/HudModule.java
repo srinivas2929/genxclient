@@ -1,7 +1,7 @@
 package com.genxworld.client.module;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * A module drawn on the in-game HUD. Position is stored as a fraction of the
@@ -29,9 +29,9 @@ public abstract class HudModule extends Module {
     public void resetPosition() { x = defX; y = defY; }
 
     /** Draw at the local origin and return {width, height} in unscaled pixels, or null to draw nothing. */
-    protected abstract int[] draw(GuiGraphics g, Font font, boolean preview);
+    protected abstract int[] draw(GuiGraphicsExtractor g, Font font, boolean preview);
 
-    public final void render(GuiGraphics g, Font font, int screenW, int screenH, boolean preview) {
+    public final void render(GuiGraphicsExtractor g, Font font, int screenW, int screenH, boolean preview) {
         float s = scale.v() / 100f;
         int px = (int) Math.round(x * screenW), py = (int) Math.round(y * screenH);
         // keep fully on screen
@@ -53,13 +53,13 @@ public abstract class HudModule extends Module {
     public int screenY(int screenH) { return Math.max(0, Math.min((int) Math.round(y * screenH), screenH - drawnH)); }
 
     /** Standard GenX text box. */
-    protected int[] textBox(GuiGraphics g, Font font, String text) {
+    protected int[] textBox(GuiGraphicsExtractor g, Font font, String text) {
         int w = font.width(text) + 10, h = font.lineHeight + 7;
         if (background.on()) {
             g.fill(0, 0, w, h, 0x8C000000);
             g.fill(0, 0, 2, h, 0xFF8BE33A);   // GenX accent bar
         }
-        g.drawString(font, text, 6, 4, color.argb(), true);
+        g.text(font, text, 6, 4, color.argb(), true);
         return new int[]{w, h};
     }
 }

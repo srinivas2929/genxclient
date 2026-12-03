@@ -27,7 +27,7 @@ public final class UtilityModules {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui != null) {
             MutableComponent c = Component.literal("[GenX] ").withStyle(ChatFormatting.GREEN).append(Component.literal(msg).withStyle(ChatFormatting.WHITE));
-            mc.gui.getChat().addMessage(c);
+            mc.gui.hud.getChat().addMessage(c);
         }
     }
 

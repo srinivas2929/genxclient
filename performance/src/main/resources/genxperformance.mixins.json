@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "com.genxworld.perf.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["EntityRenderDispatcherMixin", "ParticleEngineMixin", "MinecraftMixin"],
+  "client": ["EntityRenderDispatcherMixin", "ParticleEngineMixin", "MinecraftMixin", "FramerateLimitTrackerMixin"],
   "injectors": { "defaultRequire": 0 }
 }

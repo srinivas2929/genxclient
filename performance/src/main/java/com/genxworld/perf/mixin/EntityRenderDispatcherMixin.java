@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -18,10 +19,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityRenderDispatcherMixin {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
-    private void genxperf$distanceCull(Entity entity, Frustum frustum, double camX, double camY, double camZ, CallbackInfoReturnable<Boolean> cir) {
+    private void genxperf$distanceCull(Entity entity, Frustum frustum, double camX, double camY, double camZ, float partialTick, CallbackInfoReturnable<Boolean> cir) {
         if (!PerfConfig.enabled || entity instanceof Player || entity.isCurrentlyGlowing() || entity.isVehicle() || entity.isPassenger()) return;
         EntityType<?> t = entity.getType();
-        if (t == EntityType.ENDER_DRAGON || t == EntityType.WITHER) return;
+        if (t == EntityTypes.ENDER_DRAGON || t == EntityTypes.WITHER) return;
         Minecraft mc = Minecraft.getInstance();
         if (entity == mc.getCameraEntity()) return;
         boolean item = entity instanceof ItemEntity || entity instanceof ExperienceOrb;

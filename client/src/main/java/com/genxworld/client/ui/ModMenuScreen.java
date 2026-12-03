@@ -8,12 +8,13 @@ import com.genxworld.client.module.Modules;
 import com.genxworld.client.module.Setting;
 import com.genxworld.client.util.Input;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.input.KeyEvent;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -26,8 +27,8 @@ import java.util.Locale;
  * sidebar (categories, tools, client settings) and a grid of module cards, or the
  * settings page of one module.
  *
- * Mouse input is polled from GLFW each frame (see {@link Input.Mouse}) so this screen
- * does not depend on Minecraft's input-event API; the search box is a vanilla EditBox.
+ * Mouse input is polled each frame (see {@link Input.Mouse}); key binding capture uses
+ * keyPressed. The search box is a vanilla EditBox.
  */
 public class ModMenuScreen extends Screen {
     private static final int SIDEBAR_W = 132, HEADER_H = 32, CARD_H = 86, GAP = 6, ROW_H = 24;
@@ -45,7 +46,6 @@ public class ModMenuScreen extends Screen {
     private int sliderX, sliderW;
     private Setting.Key waitingKey;
     private boolean waitingMenuKey;
-    private final boolean[] keyPrev = new boolean[GLFW.GLFW_KEY_LAST + 1];
 
     private int px, py, pw, ph, mx, my;
     private boolean clickConsumed;
@@ -80,7 +80,7 @@ public class ModMenuScreen extends Screen {
     @Override
     public void onClose() {
         ConfigStore.save();
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     @Override
@@ -92,7 +92,7 @@ public class ModMenuScreen extends Screen {
     // ------------------------------------------------------------------ frame
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         mx = mouseX; my = mouseY;
         mouse.update();
         clickConsumed = false;
@@ -106,8 +106,7 @@ public class ModMenuScreen extends Screen {
         header(g);
         sidebar(g);
         if (editing == null) grid(g); else settingsPage(g);
-        super.render(g, mouseX, mouseY, delta);   // search box
-        pollKeys();
+        super.extractRenderState(g, mouseX, mouseY, delta);   // search box
     }
 
     private boolean clicked(int x, int y, int w, int h) {
@@ -120,7 +119,7 @@ public class ModMenuScreen extends Screen {
 
     // ------------------------------------------------------------------ header
 
-    private void header(GuiGraphics g) {
+    private void header(GuiGraphicsExtractor g) {
         Gfx.logo(g, px + 8, py + 6, 20);
         Gfx.textShadow(g, "GenX Client", px + 34, py + 8, Theme.TEXT);
         Gfx.text(g, "mods & settings", px + 34, py + 18, Theme.TEXT_DIM);
@@ -142,7 +141,7 @@ public class ModMenuScreen extends Screen {
 
     // ------------------------------------------------------------------ sidebar
 
-    private int sideItem(GuiGraphics g, int y, String label, String right, boolean active) {
+    private int sideItem(GuiGraphicsExtractor g, int y, String label, String right, boolean active) {
         int x = px + 8, w = SIDEBAR_W - 6, h = 17;
         boolean hv = hover(x, y, w, h);
         if (active) Gfx.panel(g, x, y, w, h, Theme.ACCENT);
@@ -152,9 +151,9 @@ public class ModMenuScreen extends Screen {
         return y + h + 2;
     }
 
-    private void sideLabel(GuiGraphics g, int y, String s) { Gfx.text(g, s, px + 12, y, Theme.TEXT_DIM); }
+    private void sideLabel(GuiGraphicsExtractor g, int y, String s) { Gfx.text(g, s, px + 12, y, Theme.TEXT_DIM); }
 
-    private void sidebar(GuiGraphics g) {
+    private void sidebar(GuiGraphicsExtractor g) {
         int top = py + HEADER_H + 8, y = top;
         sideLabel(g, y, "MODULES"); y += 12;
         int all = Modules.all().size(), on = (int) Modules.all().stream().filter(Module::isEnabled).count();
@@ -173,7 +172,7 @@ public class ModMenuScreen extends Screen {
         }
         y += 6;
         sideLabel(g, y, "TOOLS"); y += 12;
-        if (clicked(px + 8, y, SIDEBAR_W - 6, 17)) minecraft.setScreen(new HudEditorScreen(this));
+        if (clicked(px + 8, y, SIDEBAR_W - 6, 17)) minecraft.gui.setScreen(new HudEditorScreen(this));
         y = sideItem(g, y, "✥ Edit HUD", null, false);
         if (clicked(px + 8, y, SIDEBAR_W - 6, 17)) { for (HudModule m : Modules.hud()) m.resetPosition(); ConfigStore.save(); }
         y = sideItem(g, y, "↺ Reset HUD layout", null, false);
@@ -205,7 +204,7 @@ public class ModMenuScreen extends Screen {
         return out;
     }
 
-    private void grid(GuiGraphics g) {
+    private void grid(GuiGraphicsExtractor g) {
         int ax = px + SIDEBAR_W + 14, ay = py + HEADER_H + 8, aw = pw - SIDEBAR_W - 22, ah = ph - HEADER_H - 16;
         List<Module> list = visibleModules();
         int cols = Math.max(2, aw / 150);
@@ -231,7 +230,7 @@ public class ModMenuScreen extends Screen {
         }
     }
 
-    private void card(GuiGraphics g, Module m, int x, int y, int w, boolean inArea) {
+    private void card(GuiGraphicsExtractor g, Module m, int x, int y, int w, boolean inArea) {
         boolean hv = inArea && hover(x, y, w, CARD_H);
         Gfx.panel(g, x, y, w, CARD_H, hv ? Theme.CARD_HOVER : Theme.CARD);
         if (m.isEnabled()) g.fill(x, y + 2, x + 2, y + CARD_H - 2, Theme.ACCENT);
@@ -251,7 +250,7 @@ public class ModMenuScreen extends Screen {
         float s = m.glyph.length() > 2 ? 1.6f : 2.4f;
         pose.translate(x + w / 2f, y + 34);
         pose.scale(s, s);
-        g.drawString(font, m.glyph, -font.width(m.glyph) / 2, -4, m.isEnabled() ? Theme.ACCENT : Theme.TEXT_DIM, false);
+        g.text(font, m.glyph, -font.width(m.glyph) / 2, -4, m.isEnabled() ? Theme.ACCENT : Theme.TEXT_DIM, false);
         pose.popMatrix();
         // gear + toggle bar
         int by = y + CARD_H - 24;
@@ -271,7 +270,7 @@ public class ModMenuScreen extends Screen {
 
     // ------------------------------------------------------------------ settings page
 
-    private void settingsPage(GuiGraphics g) {
+    private void settingsPage(GuiGraphicsExtractor g) {
         Module m = editing;
         int ax = px + SIDEBAR_W + 14, ay = py + HEADER_H + 8, aw = pw - SIDEBAR_W - 22, ah = ph - HEADER_H - 16;
         // top bar
@@ -287,7 +286,7 @@ public class ModMenuScreen extends Screen {
         if (clicked(tx, ay, tw, 18)) m.toggle();
         int y = ay + 26;
         for (FormattedCharSequence line : font.split(Component.literal(m.description), aw)) {
-            g.drawString(font, line, ax, y, Theme.TEXT_DIM, false);
+            g.text(font, line, ax, y, Theme.TEXT_DIM, false);
             y += 10;
         }
         y += 6;
@@ -313,13 +312,13 @@ public class ModMenuScreen extends Screen {
             Gfx.centered(g, "✥ Edit HUD", ax + bw / 2, ry + 8, Theme.TEXT);
             Gfx.panel(g, ax + bw + 6, ry + 3, bw, 18, h2 ? Theme.LINE : Theme.CARD);
             Gfx.centered(g, "↺ Reset position", ax + bw + 6 + bw / 2, ry + 8, Theme.TEXT);
-            if (inList && clicked(ax, ry + 3, bw, 18)) minecraft.setScreen(new HudEditorScreen(this));
+            if (inList && clicked(ax, ry + 3, bw, 18)) minecraft.gui.setScreen(new HudEditorScreen(this));
             if (inList && clicked(ax + bw + 6, ry + 3, bw, 18)) { hud.resetPosition(); ConfigStore.save(); }
         }
         g.disableScissor();
     }
 
-    private void settingRow(GuiGraphics g, Setting<?> s, int x, int y, int w, boolean inList) {
+    private void settingRow(GuiGraphicsExtractor g, Setting<?> s, int x, int y, int w, boolean inList) {
         if (inList && hover(x, y, w, ROW_H)) g.fill(x - 2, y, x + w, y + ROW_H, 0x18FFFFFF);
         Gfx.text(g, s.name, x + 2, y + 8, Theme.TEXT);
         int right = x + w - 4;
@@ -353,7 +352,7 @@ public class ModMenuScreen extends Screen {
         }
     }
 
-    private void choiceBox(GuiGraphics g, Setting.Choice c, int x, int y, int w, boolean inList) {
+    private void choiceBox(GuiGraphicsExtractor g, Setting.Choice c, int x, int y, int w, boolean inList) {
         Gfx.panel(g, x, y, w, 16, Theme.CARD);
         boolean l = inList && hover(x, y, 16, 16), r = inList && hover(x + w - 16, y, 16, 16);
         Gfx.centered(g, "‹", x + 8, y + 4, l ? Theme.ACCENT : Theme.TEXT_DIM);
@@ -365,17 +364,14 @@ public class ModMenuScreen extends Screen {
 
     // ------------------------------------------------------------------ key binding capture
 
-    private void pollKeys() {
-        for (int k = GLFW.GLFW_KEY_SPACE; k <= GLFW.GLFW_KEY_LAST; k++) {
-            boolean down = Input.keyDown(k);
-            boolean edge = down && !keyPrev[k];
-            keyPrev[k] = down;
-            if (!edge || (waitingKey == null && !waitingMenuKey)) continue;
-            if (k == GLFW.GLFW_KEY_ESCAPE) { waitingKey = null; waitingMenuKey = false; return; }
-            int code = (k == GLFW.GLFW_KEY_BACKSPACE || k == GLFW.GLFW_KEY_DELETE) ? 0 : k;
-            if (waitingMenuKey) { if (code != 0) ConfigStore.setMenuKey(code); waitingMenuKey = false; ConfigStore.save(); }
-            else { waitingKey.set(code); waitingKey = null; }
-            return;
-        }
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (waitingKey == null && !waitingMenuKey) return super.keyPressed(event);
+        int k = event.key();
+        if (k == InputConstants.KEY_ESCAPE) { waitingKey = null; waitingMenuKey = false; return true; }
+        int code = (k == InputConstants.KEY_BACKSPACE || k == InputConstants.KEY_DELETE) ? 0 : k;
+        if (waitingMenuKey) { if (code != 0) ConfigStore.setMenuKey(code); waitingMenuKey = false; ConfigStore.save(); }
+        else { waitingKey.set(code); waitingKey = null; }
+        return true;
     }
 }

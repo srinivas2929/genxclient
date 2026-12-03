@@ -41,17 +41,17 @@ public final class Audit {
         ticks++;
         switch (ticks) {
             case 60 -> step("mixin audit", () -> MixinEnvironment.getCurrentEnvironment().audit());
-            case 80 -> step("mod menu", () -> mc.setScreen(new ModMenuScreen(title)));
-            case 130 -> step("mod settings page", () -> mc.setScreen(new ModMenuScreen(title).openSettings(Modules.get(HudModules.Keystrokes.class))));
+            case 80 -> step("mod menu", () -> mc.gui.setScreen(new ModMenuScreen(title)));
+            case 130 -> step("mod settings page", () -> mc.gui.setScreen(new ModMenuScreen(title).openSettings(Modules.get(HudModules.Keystrokes.class))));
             case 180 -> step("hud editor", () -> {
                 for (Module m : Modules.all()) if (m instanceof com.genxworld.client.module.HudModule) m.setEnabled(true);
-                mc.setScreen(new HudEditorScreen(title));
+                mc.gui.setScreen(new HudEditorScreen(title));
             });
             case 230 -> step("multiplayer redirect", () -> {
-                mc.setScreen(new JoinMultiplayerScreen(title));
-                if (!(mc.screen instanceof ServersScreen)) throw new IllegalStateException("not redirected: " + mc.screen);
+                mc.gui.setScreen(new JoinMultiplayerScreen(title));
+                if (!(mc.gui.screen() instanceof ServersScreen)) throw new IllegalStateException("not redirected: " + mc.gui.screen());
             });
-            case 300 -> step("pause menu", () -> mc.setScreen(new PauseScreen(true)));
+            case 300 -> step("pause menu", () -> mc.gui.setScreen(new PauseScreen(true)));
             case 350 -> {
                 GenXClient.LOG.info("GENX-AUDIT RESULT {}", failed ? "FAILED" : "PASSED");
                 mc.stop();

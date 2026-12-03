@@ -3,6 +3,7 @@ plugins {
 }
 
 subprojects {
+    tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xmaxerrs', '1000'] }
     apply plugin: 'net.fabricmc.fabric-loom'
 
     group = rootProject.maven_group

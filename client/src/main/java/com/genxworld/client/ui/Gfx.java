@@ -2,7 +2,7 @@ package com.genxworld.client.ui;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -14,9 +14,9 @@ public final class Gfx {
     public static final Identifier WORDMARK = Identifier.fromNamespaceAndPath("genxclient", "textures/gui/wordmark.png");
     public static final int WORDMARK_W = 164, WORDMARK_H = 32;
 
-    public static void rect(GuiGraphics g, int x, int y, int w, int h, int color) { g.fill(x, y, x + w, y + h, color); }
+    public static void rect(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) { g.fill(x, y, x + w, y + h, color); }
 
-    public static void outline(GuiGraphics g, int x, int y, int w, int h, int color) {
+    public static void outline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         g.fill(x, y, x + w, y + 1, color);
         g.fill(x, y + h - 1, x + w, y + h, color);
         g.fill(x, y, x + 1, y + h, color);
@@ -24,7 +24,7 @@ public final class Gfx {
     }
 
     /** Rectangle with chamfered corners (looks rounded at Minecraft's pixel scale). */
-    public static void panel(GuiGraphics g, int x, int y, int w, int h, int color) {
+    public static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         g.fill(x + 2, y, x + w - 2, y + h, color);
         g.fill(x, y + 2, x + 2, y + h - 2, color);
         g.fill(x + w - 2, y + 2, x + w, y + h - 2, color);
@@ -34,21 +34,21 @@ public final class Gfx {
         g.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, color);
     }
 
-    public static void text(GuiGraphics g, String s, int x, int y, int color) { g.drawString(font(), s, x, y, color, false); }
-    public static void textShadow(GuiGraphics g, String s, int x, int y, int color) { g.drawString(font(), s, x, y, color, true); }
-    public static void centered(GuiGraphics g, String s, int cx, int y, int color) { g.drawString(font(), s, cx - font().width(s) / 2, y, color, false); }
+    public static void text(GuiGraphicsExtractor g, String s, int x, int y, int color) { g.text(font(), s, x, y, color, false); }
+    public static void textShadow(GuiGraphicsExtractor g, String s, int x, int y, int color) { g.text(font(), s, x, y, color, true); }
+    public static void centered(GuiGraphicsExtractor g, String s, int cx, int y, int color) { g.text(font(), s, cx - font().width(s) / 2, y, color, false); }
 
-    public static void logo(GuiGraphics g, int x, int y, int size) {
+    public static void logo(GuiGraphicsExtractor g, int x, int y, int size) {
         g.blit(RenderPipelines.GUI_TEXTURED, LOGO, x, y, 0f, 0f, size, size, 64, 64, 64, 64);
     }
 
-    public static void wordmark(GuiGraphics g, int x, int y, int w) {
+    public static void wordmark(GuiGraphicsExtractor g, int x, int y, int w) {
         int h = Math.round(w * WORDMARK_H / (float) WORDMARK_W);
         g.blit(RenderPipelines.GUI_TEXTURED, WORDMARK, x, y, 0f, 0f, w, h, WORDMARK_W, WORDMARK_H, WORDMARK_W, WORDMARK_H);
     }
 
     /** "GENX CLIENT" watermark in the bottom-right corner, like other clients' branding. */
-    public static void watermark(GuiGraphics g, int screenW, int screenH) {
+    public static void watermark(GuiGraphicsExtractor g, int screenW, int screenH) {
         int w = 120;
         int h = Math.round(w * WORDMARK_H / (float) WORDMARK_W);
         wordmark(g, screenW - w - 6, screenH - h - 4, w);

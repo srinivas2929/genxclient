@@ -92,9 +92,10 @@ jobs:
           SPID=$!
           timeout 600 gradle :client:runClient ${{ steps.v.outputs.args }} > audit.log 2>&1 || true
           kill $SPID $XPID 2>/dev/null || true
-          grep -E "GENX-AUDIT|GenX|Mixin apply|InjectionError|InvalidInjection|Critical injection|Exception|Caused by" audit.log | head -200 || true
+          grep -E "GENX-AUDIT|GenX|Mixin apply|mixin|Mixin|InjectionError|InvalidInjection|Critical injection|Exception|Caused by" audit.log | head -200 || true
           # publish the evidence to a branch (artifacts are not always reachable)
-          mkdir -p evidence && cp audit.log glxinfo.txt evidence/ 2>/dev/null; cp audit.log evidence/ && ls shots | awk 'NR%2==0' | head -150 | xargs -I{} cp shots/{} evidence/ 2>/dev/null || true
+          mkdir -p evidence && cp audit.log glxinfo.txt evidence/ 2>/dev/null; cp audit.log evidence/ && ls shots | awk 'NR%4==0' | head -60 | xargs -I{} cp shots/{} evidence/ 2>/dev/null || true
+          mkdir -p evidence/ingame && cp client/run/screenshots/*.png evidence/ingame/ 2>/dev/null || true
           ( cd evidence && git init -q && git checkout -q -b ci-selftest && git add -A \
             && git -c user.name=ci -c user.email=ci@genxworld.in commit -qm "self-test ${GITHUB_SHA}" \
             && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-selftest ) || true

@@ -68,6 +68,15 @@ jobs:
             performance/build/libs/genxperformance-*.jar
           if-no-files-found: error
 
+      - name: Publish jars to ci-jars branch
+        continue-on-error: true
+        run: |
+          mkdir -p jars && cp client/build/libs/genxclient-*.jar performance/build/libs/genxperformance-*.jar jars/
+          rm -f jars/*-sources.jar
+          cd jars && git init -q && git checkout -q -b ci-jars && git add -A
+          git -c user.name=ci -c user.email=ci@genxworld.in commit -qm "jars ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-jars
+
       - name: In-game self-test (real Minecraft client on a virtual screen)
         id: audit
         continue-on-error: true

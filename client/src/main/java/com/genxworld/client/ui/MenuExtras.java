@@ -1,11 +1,11 @@
 package com.genxworld.client.ui;
 
 import com.genxworld.client.GenXClient;
-import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
@@ -29,10 +29,16 @@ public final class MenuExtras {
             button("Mods", "GenX Client mods (Right Shift)", x, y, w, b -> mc.gui.setScreen(new ModMenuScreen(self))),
             button("Edit HUD", "Drag your HUD elements around", x + (w + gap), y, w, b -> mc.gui.setScreen(new HudEditorScreen(self))),
             button("Screenshots", "Open your screenshots folder", x + 2 * (w + gap), y, w,
-                b -> Util.getPlatform().openPath(mc.gameDirectory.toPath().resolve("screenshots"))),
+                b -> ConfirmLinkScreen.confirmLinkNow(self, screenshotsFolder(mc), false)),
             button("genxworld.in", "Open the GEN X WORLD website", x + 3 * (w + gap), y, w,
-                b -> Util.getPlatform().openUri("https://genxworld.in"))
+                ConfirmLinkScreen.confirmLink(self, java.net.URI.create("https://genxworld.in")))
         );
+    }
+
+    private static java.net.URI screenshotsFolder(Minecraft mc) {
+        java.nio.file.Path dir = mc.gameDirectory.toPath().resolve("screenshots");
+        try { java.nio.file.Files.createDirectories(dir); } catch (java.io.IOException ignored) {}
+        return dir.toUri();
     }
 
     public static void renderPauseBranding(GuiGraphicsExtractor g, int width, int height) {

@@ -61,6 +61,11 @@ public final class GenXClient implements ClientModInitializer {
         if (mc.gui.hud.isHidden() || mc.player == null) return;
         if (mc.gui.screen() instanceof HudEditorScreen) return;   // the editor draws its own previews
         int w = g.guiWidth(), h = g.guiHeight();
+        try {
+            com.genxworld.client.modules.WorldMods.Waypoints wp = Modules.get(com.genxworld.client.modules.WorldMods.Waypoints.class);
+            if (wp != null && wp.isEnabled()) wp.renderLabels(g);
+        } catch (Throwable t) { /* never break the HUD */ }
+        com.genxworld.client.module.HudLayout.arrange(w, h);
         for (HudModule m : Modules.hud()) {
             if (!m.isEnabled()) continue;
             try { m.render(g, w, h, false); } catch (Throwable t) { /* a broken element must never break the HUD */ }

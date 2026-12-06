@@ -42,6 +42,7 @@ public class HudEditorScreen extends Screen {
         g.fill(0, height / 2, width, height / 2 + 1, 0x14FFFFFF);
 
         HudModule hover = null;
+        com.genxworld.client.module.HudLayout.arrange(width, height);
         for (HudModule m : Modules.hud()) {
             if (!m.isEnabled()) continue;
             try { m.render(g, width, height, true); } catch (Throwable t) { continue; }
@@ -139,6 +140,7 @@ public class HudEditorScreen extends Screen {
         nx = Math.max(0, Math.min(width - w, nx));
         ny = Math.max(0, Math.min(height - h, ny));
         dragging.moveTo(nx, ny, width, height);
+        dragging.placed = true;
         GenXClient.markDirty();
         return true;
     }
@@ -190,6 +192,7 @@ public class HudEditorScreen extends Screen {
             int dx = e.isLeft() ? -1 : e.isRight() ? 1 : 0, dy = e.isUp() ? -1 : e.isDown() ? 1 : 0;
             if (dx != 0 || dy != 0) {
                 selected.moveTo(selected.screenX(width) + dx, selected.screenY(height) + dy, width, height);
+                selected.placed = true;
                 GenXClient.markDirty();
                 return true;
             }

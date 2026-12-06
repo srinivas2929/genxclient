@@ -93,7 +93,18 @@ public final class Audit {
         }
     }
 
+    private static int createWaited;
+
     private static void worldTick(Minecraft mc, Screen current) {
+        if (current instanceof CreateWorldScreen cws && mc.player == null && ++createWaited == 80) {
+            step("press Create World", () -> {
+                try {
+                    var m = CreateWorldScreen.class.getDeclaredMethod("onCreate");
+                    m.setAccessible(true);
+                    m.invoke(cws);
+                } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+            });
+        }
         if (mc.player == null || mc.level == null) {
             if (totalTicks > 300 + 20 * 240 && worldTicks < 0) {
                 GenXClient.LOG.info("GENX-AUDIT world did not load (screen {}); finishing with menu checks only", current == null ? "none" : current.getClass().getSimpleName());

@@ -18,6 +18,8 @@ public abstract class HudModule extends Module {
     public final Setting.Bool textShadow;
     /** Last drawn size in GUI pixels (after scaling), used by Edit HUD. */
     public int drawnW, drawnH;
+    /** False until the user moves the element; until then it is stacked automatically in its corner. */
+    public boolean placed;
 
     protected HudModule(String id, String name, Category cat, String icon, String desc, boolean defaultOn, double x, double y) {
         super(id, name, cat, icon, desc, defaultOn);
@@ -34,7 +36,10 @@ public abstract class HudModule extends Module {
     /** Hides the generic text settings for elements that draw no text. */
     protected void noTextSettings() { settings.remove(textColor); settings.remove(textShadow); }
 
-    public void resetPosition() { x = defX; y = defY; }
+    public void resetPosition() { x = defX; y = defY; placed = false; }
+
+    public double defaultX() { return defX; }
+    public double defaultY() { return defY; }
 
     /**
      * Draw at the local origin and return {width, height} in unscaled GUI pixels, or null to
@@ -63,6 +68,13 @@ public abstract class HudModule extends Module {
 
     /** Moves the element so its top-left is at the given GUI pixel position. */
     public void moveTo(int px, int py, int screenW, int screenH) {
+        int fw = Math.max(1, screenW - drawnW), fh = Math.max(1, screenH - drawnH);
+        x = Math.max(0, Math.min(1, px / (double) fw));
+        y = Math.max(0, Math.min(1, py / (double) fh));
+    }
+
+    /** Places the element at an exact pixel position without marking it as moved by the user. */
+    public void autoPlace(int px, int py, int screenW, int screenH) {
         int fw = Math.max(1, screenW - drawnW), fh = Math.max(1, screenH - drawnH);
         x = Math.max(0, Math.min(1, px / (double) fw));
         y = Math.max(0, Math.min(1, py / (double) fh));

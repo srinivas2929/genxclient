@@ -65,7 +65,10 @@ public final class ConfigStore {
                 try { st.fromJson(s.get(st.key())); } catch (Exception ignored) {}
             }
             if (o.has("favourite")) m.favourite = o.get("favourite").getAsBoolean();
-            if (m instanceof HudModule h && o.has("x")) { h.x = o.get("x").getAsDouble(); h.y = o.get("y").getAsDouble(); }
+            if (m instanceof HudModule h && o.has("x")) {
+                h.placed = o.has("placed") && o.get("placed").getAsBoolean();
+                if (h.placed) { h.x = o.get("x").getAsDouble(); h.y = o.get("y").getAsDouble(); }
+            }
             m.loadEnabled(o.has("enabled") ? o.get("enabled").getAsBoolean() : m.defaultOn());
             loaded.add(m);
         }
@@ -80,7 +83,7 @@ public final class ConfigStore {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", m.isEnabled());
             if (m.favourite) o.addProperty("favourite", true);
-            if (m instanceof HudModule h) { o.addProperty("x", h.x); o.addProperty("y", h.y); }
+            if (m instanceof HudModule h) { o.addProperty("x", h.x); o.addProperty("y", h.y); o.addProperty("placed", h.placed); }
             JsonObject s = new JsonObject();
             for (Setting<?> st : m.settings) { JsonElement e = st.toJson(); if (e != null) s.add(st.key(), e); }
             o.add("settings", s);

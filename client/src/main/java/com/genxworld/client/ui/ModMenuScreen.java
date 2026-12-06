@@ -71,6 +71,7 @@ public class ModMenuScreen extends Screen {
     // ================================================================== layout
 
     private float px, py, pw, ph;
+    private float sideItemH = 18;
 
     private void layout() {
         pw = Math.min(width - 24, 620);
@@ -117,14 +118,19 @@ public class ModMenuScreen extends Screen {
         Ui.bold(g, "GenX Client", x + PAD + 24, y + 13, 9.5f, Theme.FG);
         Ui.text(g, Modules.visible().size() + " built-in mods", x + PAD + 24, y + 24, Ui.SMALL, Theme.FG3);
 
-        float iy = y + 46;
-        Ui.text(g, "MODS", x + PAD, iy, 6.5f, Theme.FG3);
-        iy += 11;
+        // categories: shrink the rows if the window is short so they never run under the buttons
+        float listTop = y + 44, listBottom = py + ph - PAD - 18 - 22 - 6;
+        int n = 1;
+        for (Category c : Category.values()) for (Module m : Modules.visible()) if (m.category == c) { n++; break; }
+        boolean compact = (listBottom - listTop) < 11 + n * 20;
+        float iy = listTop;
+        if (!compact) { Ui.text(g, "MODS", x + PAD, iy + 2, 6.5f, Theme.FG3); iy += 13; }
+        sideItemH = Math.max(12, Math.min(18, (listBottom - iy) / n - 2));
         iy = sideItem(g, x, iy, w, "All mods", null, Modules.visible().size());
         for (Category c : Category.values()) {
-            int n = 0;
-            for (Module m : Modules.visible()) if (m.category == c) n++;
-            if (n > 0) iy = sideItem(g, x, iy, w, c.label, c, n);
+            int cnt = 0;
+            for (Module m : Modules.visible()) if (m.category == c) cnt++;
+            if (cnt > 0) iy = sideItem(g, x, iy, w, c.label, c, cnt);
         }
 
         // bottom buttons
@@ -136,7 +142,7 @@ public class ModMenuScreen extends Screen {
 
     private float sideItem(GuiGraphicsExtractor g, float x, float y, float w, String label, Category c, int count) {
         boolean active = open == null && category == c;
-        float ix = x + 6, iw = w - 12, ih = 18;
+        float ix = x + 6, iw = w - 12, ih = sideItemH;
         boolean hover = hovered(ix, y, iw, ih);
         float h = anim("side" + label, hover || active ? 1 : 0);
         if (active) Ui.round(g, ix, y, iw, ih, 5, Theme.ACCENT_SOFT);
@@ -168,7 +174,9 @@ public class ModMenuScreen extends Screen {
         String title = category == null ? "All mods" : category.label;
         String sub = category == null ? "Click a card to turn a mod on or off. Use Options to change how it works." : category.blurb;
         Ui.bold(g, title, hx, y + 12, Ui.BIG, Theme.FG);
-        Ui.text(g, Ui.ellipsize(sub, Ui.SMALL, w - 230, false), hx, y + 30, Ui.SMALL, Theme.FG3);
+        float subW = Math.max(80, w - 2 * PAD - Math.min(150, w * 0.32f) - Ui.width("On only", Ui.SMALL) - 30);
+        List<String> subLines = Ui.wrap(sub, Ui.SMALL, subW);
+        for (int i = 0; i < Math.min(2, subLines.size()); i++) Ui.text(g, subLines.get(i), hx, y + 30 + i * Ui.lineH(Ui.SMALL), Ui.SMALL, Theme.FG3);
 
         float sw = Math.min(150, w * 0.32f), sx = x + w - PAD - 4 - sw, sy = y + 14;
         search.render(g, sx, sy, sw, 18, hovered(sx, sy, sw, 18));
@@ -180,7 +188,7 @@ public class ModMenuScreen extends Screen {
         Ui.text(g, "On only", cx + 7, sy + (18 - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, enabledOnly ? Theme.ACCENT : Theme.FG2);
         hit(cx, sy, cw, 18, b -> { enabledOnly = !enabledOnly; resetScroll(); });
 
-        float top = y + 46, left = x + PAD, areaW = w - 2 * PAD, areaH = h - (top - y) - PAD;
+        float top = y + 34 + Math.min(2, subLines.size()) * Ui.lineH(Ui.SMALL) + 4, left = x + PAD, areaW = w - 2 * PAD, areaH = h - (top - y) - PAD;
         viewH = areaH;
         List<Module> mods = filtered();
         float gap = 7, minW = 148;

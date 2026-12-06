@@ -59,7 +59,7 @@ public final class PvpHud {
         private long lastFrame = System.nanoTime();
 
         public MouseStrokes() {
-            super("mouse_strokes", "Mouse Strokes", Category.PVP, "WASD", "Shows the keys and mouse buttons you press, with clicks per second. Great for recording PvP.", true, 0.0, 0.62);
+            super("mouse_strokes", "Mouse Strokes", Category.PVP, "WASD", "Shows the keys and mouse buttons you press, with clicks per second. Great for recording PvP.", true, 1.0, 0.9);
         }
 
         private float glowOf(int i, boolean down, float dt) {

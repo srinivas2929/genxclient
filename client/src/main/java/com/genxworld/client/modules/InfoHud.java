@@ -257,7 +257,7 @@ public final class InfoHud {
     public static final class ServerAddress extends HudModule {
         final Setting.Bool showName = add(new Setting.Bool("Show server name", false).help("Shows the name from your server list instead of the address."));
         final Setting.Bool icon = add(new Setting.Bool("Show port", false).help("Adds the port number if the address has one."));
-        public ServerAddress() { super("server_address", "Server Address", Category.HUD, "IP", "Shows the address of the server you are playing on.", false, 0.0, 0.55); }
+        public ServerAddress() { super("server_address", "Server Address", Category.HUD, "IP", "Shows the address of the server you are playing on.", false, 0.0, 0.30); }
         @Override protected int[] draw(GuiGraphicsExtractor g, HudDraw d, boolean preview) {
             Minecraft mc = mc();
             ServerData sd = mc.getCurrentServer();

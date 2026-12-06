@@ -1,0 +1,11 @@
+com.mojang.text2speech.Narrator
+com.mojang.text2speech.Narrator$1
+com.mojang.text2speech.Narrator$2
+com.mojang.text2speech.Narrator$FatalException
+com.mojang.text2speech.Narrator$InitializeException
+com.mojang.text2speech.NarratorLinux
+com.mojang.text2speech.NarratorLinux$FliteLibrary
+com.mojang.text2speech.NarratorLinux$FliteLibrary$CmuUsKal16
+com.mojang.text2speech.NarratorMac
+com.mojang.text2speech.NarratorWindows
+com.mojang.text2speech.OperatingSystem

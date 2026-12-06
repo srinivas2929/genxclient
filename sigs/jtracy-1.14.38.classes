@@ -1,0 +1,13 @@
+com.mojang.jtracy.ContinuousFrame
+com.mojang.jtracy.DiscontinuousFrame
+com.mojang.jtracy.GpuApi
+com.mojang.jtracy.GpuContext
+com.mojang.jtracy.Loader
+com.mojang.jtracy.Loader$1
+com.mojang.jtracy.MemoryPool
+com.mojang.jtracy.Plot
+com.mojang.jtracy.Section
+com.mojang.jtracy.SectionCategory
+com.mojang.jtracy.TracyBindings
+com.mojang.jtracy.TracyClient
+com.mojang.jtracy.Zone

@@ -1,0 +1,10 @@
+com.mojang.logging.LogListeners
+com.mojang.logging.LogListeners$Listener
+com.mojang.logging.LogListeners$Target
+com.mojang.logging.LogQueues
+com.mojang.logging.LogUtils
+com.mojang.logging.LogUtils$1
+com.mojang.logging.LogUtils$1ToString
+com.mojang.logging.plugins.LegacyXMLLayout
+com.mojang.logging.plugins.ListenerLogAppender
+com.mojang.logging.plugins.QueueLogAppender

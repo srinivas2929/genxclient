@@ -46,7 +46,7 @@ jobs:
         continue-on-error: true
         run: |
           tools/api-dump.sh ${{ steps.v.outputs.args }}
-          cp tools/calls.txt api-dump/ 2>/dev/null || true
+          cp tools/calls.txt api-dump/calls-list.txt 2>/dev/null || true
           cd api-dump && git init -q && git checkout -q -b ci-api-dump && git add -A
           git -c user.name=ci -c user.email=ci@genxworld.in commit -qm "API dump ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-api-dump

@@ -13,7 +13,7 @@ CP=$(echo "$MC $LIBS" | tr ' \n' '::')
 
 dump_jar() {   # $1 jar  $2 output name
   unzip -Z1 "$1" 2>/dev/null | grep '\.class$' | grep -v 'module-info\|package-info' | sed 's/\.class$//; s#/#.#g' | sort -u > "$out/sigs/$2.classes"
-  xargs -a "$out/sigs/$2.classes" -n 300 javap -cp "$CP" -p 2>/dev/null | gzip -9 > "$out/sigs/$2.txt.gz"
+  xargs -a "$out/sigs/$2.classes" -n 300 javap -cp "$CP" -p -constants 2>/dev/null | gzip -9 > "$out/sigs/$2.txt.gz"
 }
 dump_jar "$MC" minecraft
 for j in $LIBS; do n=$(basename "$j" .jar); dump_jar "$j" "$n"; done

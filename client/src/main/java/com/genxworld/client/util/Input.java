@@ -42,11 +42,16 @@ public final class Input {
         try { return InputConstants.isKeyDown(code); } catch (Throwable t) { return false; }
     }
 
-    /** True once on the tick a bind goes down (call once per tick per code). */
+    /**
+     * True once on the tick a bind goes down while no screen is open (call once per tick per
+     * code). Edges are tracked on the raw key state, so the key that closes a menu does not
+     * open it again on the next tick.
+     */
     public static boolean pressed(int code) {
-        boolean now = held(code);
+        if (code == 0) return false;
+        boolean now = down(code);
         Boolean was = prev.put(code, now);
-        return now && (was == null || !was);
+        return now && was != null && !was && Minecraft.getInstance().gui.screen() == null;
     }
 
     public static String name(int code) {

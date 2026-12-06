@@ -93,7 +93,7 @@ public final class Audit {
         }
     }
 
-    private static int createWaited;
+    private static int createWaited, confirmWaited;
 
     private static void worldTick(Minecraft mc, Screen current) {
         if (current instanceof CreateWorldScreen cws && mc.player == null && ++createWaited == 80) {
@@ -102,6 +102,15 @@ public final class Audit {
                     var m = CreateWorldScreen.class.getDeclaredMethod("onCreate");
                     m.setAccessible(true);
                     m.invoke(cws);
+                } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+            });
+        }
+        if (current instanceof net.minecraft.client.gui.screens.ConfirmScreen cs && mc.player == null && ++confirmWaited % 40 == 20) {
+            step("accept confirm screen: " + cs.getTitle().getString(), () -> {
+                try {
+                    var f = net.minecraft.client.gui.screens.ConfirmScreen.class.getDeclaredField("callback");
+                    f.setAccessible(true);
+                    ((it.unimi.dsi.fastutil.booleans.BooleanConsumer) f.get(cs)).accept(true);
                 } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
             });
         }

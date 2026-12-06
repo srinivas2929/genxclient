@@ -62,6 +62,13 @@ public final class HudDraw {
         return new int[]{w, h};
     }
 
-    public void item(ItemStack st, int x, int y) { g.item(st, x, y); }
-    public void itemDecorations(ItemStack st, int x, int y) { g.itemDecorations(font, st, x, y); }
+    /** Item pictures need a loaded world; outside one (title-screen preview) a placeholder is drawn. */
+    public void item(ItemStack st, int x, int y) {
+        if (Minecraft.getInstance().level == null) { g.fill(x + 2, y + 2, x + 14, y + 14, 0x60FFFFFF); return; }
+        try { g.item(st, x, y); } catch (Throwable t) { g.fill(x + 2, y + 2, x + 14, y + 14, 0x60FFFFFF); }
+    }
+    public void itemDecorations(ItemStack st, int x, int y) {
+        if (Minecraft.getInstance().level == null) return;
+        try { g.itemDecorations(font, st, x, y); } catch (Throwable ignored) {}
+    }
 }

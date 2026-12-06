@@ -172,6 +172,8 @@ public class ModMenuScreen extends Screen {
     }
 
     private boolean confirmReset;
+    private Module hoverCard;
+    private long hoverSince;
 
     private void drawGrid(GuiGraphicsExtractor g, float x, float y, float w, float h) {
         float cy = y + 9, cx = x + 9, chipH = 16;
@@ -266,7 +268,10 @@ public class ModMenuScreen extends Screen {
             m.toggle();
         });
         if (m.hasSettings()) hit(gx, by, bh, bh, b -> { open = m; resetScroll(); });
-        if (hover && !sh) g.setTooltipForNextFrame(font, font.split(Component.literal(m.description), 200), mouseX, mouseY);
+        if (hover && !sh) {
+            if (hoverCard != m) { hoverCard = m; hoverSince = System.currentTimeMillis(); }
+            else if (System.currentTimeMillis() - hoverSince > 900) g.setTooltipForNextFrame(font, font.split(Component.literal(m.description), 200), mouseX, mouseY);
+        }
     }
 
     // ================================================================== settings page

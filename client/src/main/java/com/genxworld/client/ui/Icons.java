@@ -54,22 +54,21 @@ public final class Icons {
         ITEMS.put("genx_optimizer", Items.REDSTONE);
     }
 
-    private static boolean itemsWork = true;
-
     /** The picture in the middle of a mod card. */
     public static void module(GuiGraphicsExtractor g, Module m, float cx, float cy, boolean on) {
         Item it = ITEMS.get(m.id);
-        if (it != null && itemsWork) {
+        if (it != null) {
+            var pose = g.pose();
+            pose.pushMatrix();
             try {
-                var pose = g.pose();
-                pose.pushMatrix();
-                pose.translate(cx - 12, cy - 12);
-                pose.scale(1.5f, 1.5f);
-                g.item(new ItemStack(it), 0, 0);
-                pose.popMatrix();
+                pose.translate(cx - 16, cy - 16);
+                pose.scale(2f, 2f);
+                g.fakeItem(new ItemStack(it), 0, 0);
                 return;
             } catch (Throwable t) {
-                itemsWork = false;
+                // fall back to the short text label below
+            } finally {
+                pose.popMatrix();
             }
         }
         String s = m.icon;

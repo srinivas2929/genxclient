@@ -7,52 +7,59 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Keyboard/mouse polling through Minecraft's own input layer. Minecraft 26.3
- * runs on SDL instead of GLFW, so key codes are always the
- * {@link InputConstants} {@code KEY_*} values, never raw GLFW constants.
+ * Key and mouse state for GenX keybinds. Minecraft 26.3 runs on SDL, so keyboard codes are
+ * {@link InputConstants} KEY_* values. Mouse buttons are stored as {@code -100 - button}.
  */
 public final class Input {
+    private static final boolean[] mouse = new boolean[16];
     private static final Map<Integer, Boolean> prev = new HashMap<>();
-    private static final Map<Integer, Boolean> now = new HashMap<>();
 
     private Input() {}
 
-    public static boolean keyDown(int key) {
-        if (key <= 0) return false;
-        try { return InputConstants.isKeyDown(key); } catch (Throwable t) { return false; }
+    public static int mouseCode(int button) { return -100 - button; }
+    public static boolean isMouseCode(int code) { return code <= -100; }
+
+    /** Called from the MouseHandler mixin for every button press/release. */
+    public static void onMouseButton(int button, boolean down) {
+        if (button >= 0 && button < mouse.length) mouse[button] = down;
     }
 
-    public static boolean leftMouseDown() { return Minecraft.getInstance().mouseHandler.isLeftPressed(); }
-    public static boolean rightMouseDown() { return Minecraft.getInstance().mouseHandler.isRightPressed(); }
-
-    /** Snapshot tracked keys once per tick for edge detection. */
-    public static void tick() {
-        for (Integer k : now.keySet()) prev.put(k, now.get(k));
-        for (Integer k : now.keySet().toArray(new Integer[0])) now.put(k, keyDown(k));
+    /** Is the key/button held right now (only while no screen is open, so typing never triggers binds)? */
+    public static boolean held(int code) {
+        if (code == 0) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gui.screen() != null) return false;
+        return down(code);
     }
 
-    /** True on the tick a key goes from up to down. */
-    public static boolean pressed(int key) {
-        if (!now.containsKey(key)) { now.put(key, keyDown(key)); prev.put(key, true); return false; }
-        return now.get(key) && !prev.getOrDefault(key, false);
+    /** Raw state, also while a screen is open. */
+    public static boolean down(int code) {
+        if (code == 0) return false;
+        if (isMouseCode(code)) {
+            int b = -100 - code;
+            return b >= 0 && b < mouse.length && mouse[b];
+        }
+        try { return InputConstants.isKeyDown(code); } catch (Throwable t) { return false; }
     }
 
-    /** Per-screen mouse tracker: call {@link #update()} once per frame. */
-    public static final class Mouse {
-        private boolean l, r, pl, pr;
-        public void update() { pl = l; pr = r; l = leftMouseDown(); r = rightMouseDown(); }
-        public boolean leftClicked() { return l && !pl; }
-        public boolean leftReleased() { return !l && pl; }
-        public boolean leftHeld() { return l; }
-        public boolean rightClicked() { return r && !pr; }
+    /** True once on the tick a bind goes down (call once per tick per code). */
+    public static boolean pressed(int code) {
+        boolean now = held(code);
+        Boolean was = prev.put(code, now);
+        return now && (was == null || !was);
     }
 
-    public static String keyName(int key) {
-        if (key <= 0) return "NONE";
+    public static String name(int code) {
+        if (code == 0) return "None";
+        if (isMouseCode(code)) {
+            int b = -100 - code;
+            return switch (b) { case 0 -> "Left click"; case 1 -> "Right click"; case 2 -> "Middle click"; default -> "Mouse " + (b + 1); };
+        }
         try {
-            return InputConstants.Type.KEYBOARD.getOrCreate(key).getDisplayName().getString().toUpperCase();
+            String s = InputConstants.Type.KEYBOARD.getOrCreate(code).getDisplayName().getString();
+            return s.isEmpty() ? "Key " + code : s;
         } catch (Throwable t) {
-            return "KEY " + key;
+            return "Key " + code;
         }
     }
 }

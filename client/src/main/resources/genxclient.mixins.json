@@ -4,18 +4,35 @@
   "package": "com.genxworld.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "MinecraftMixin",
-    "GuiMixin",
-    "HudMixin",
+    "BossHealthOverlayAccessor",
     "CameraMixin",
-    "GameRendererMixin",
-    "OptionInstanceMixin",
-    "OptionsMixin",
+    "ChatComponentAccessor",
     "ChatComponentMixin",
+    "ClientTooltipComponentMixin",
+    "ClockMixin",
+    "EntityMixin",
+    "EntityRendererMixin",
+    "FirstPersonRendererMixin",
+    "GameRendererMixin",
+    "GuiGraphicsInvoker",
+    "GuiMixin",
+    "HudAccessor",
+    "HudMixin",
+    "ItemContainerContentsMixin",
+    "ItemStackMixin",
+    "JoinMultiplayerScreenMixin",
+    "LevelMixin",
+    "LevelRendererMixin",
+    "LightmapMixin",
+    "MinecraftMixin",
+    "MouseHandlerMixin",
     "MultiPlayerGameModeMixin",
-    "PauseScreenMixin",
-    "TitleScreenMixin",
-    "ServerListMixin"
+    "OverlayTextureAccessor",
+    "PlayerTabOverlayMixin",
+    "ServerListMixin",
+    "WindowMixin"
   ],
-  "injectors": { "defaultRequire": 0 }
+  "injectors": {
+    "defaultRequire": 0
+  }
 }

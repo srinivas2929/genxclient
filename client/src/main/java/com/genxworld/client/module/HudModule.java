@@ -1,65 +1,70 @@
 package com.genxworld.client.module;
 
-import net.minecraft.client.gui.Font;
+import com.genxworld.client.ui.HudDraw;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * A module drawn on the in-game HUD. Position is stored as a fraction of the
- * screen so layouts survive resolution and GUI-scale changes; drag it in Edit HUD.
+ * A mod drawn on the in-game HUD. Its position is stored as a fraction of the screen
+ * (plus which corner it is anchored to) so layouts survive window and GUI-scale changes.
+ * Drag it around in Edit HUD.
  */
 public abstract class HudModule extends Module {
     public double x, y;
     private final double defX, defY;
-    public final Setting.Int scale = add(new Setting.Int("Scale", 100, 50, 250, 5, "%"));
-    public final Setting.Bool background = add(new Setting.Bool("Background", true));
-    public final Setting.Color color = add(new Setting.Color("Text colour", 0));
-    /** Last drawn size in screen pixels (after scaling), used by the HUD editor. */
+    public final Setting.Num scale;
+    public final Setting.Bool background;
+    public final Setting.Color backgroundColor;
+    public final Setting.Color textColor;
+    public final Setting.Bool textShadow;
+    /** Last drawn size in GUI pixels (after scaling), used by Edit HUD. */
     public int drawnW, drawnH;
 
-    protected HudModule(String id, String name, String glyph, String desc, boolean defaultOn, double x, double y) {
-        super(id, name, Category.HUD, glyph, desc, defaultOn);
+    protected HudModule(String id, String name, Category cat, String icon, String desc, boolean defaultOn, double x, double y) {
+        super(id, name, cat, icon, desc, defaultOn);
         this.x = this.defX = x; this.y = this.defY = y;
+        header("Look");
+        scale = add(new Setting.Num("Size", 1.0, 0.5, 3.0, 0.05, 2, "x").help("Makes this element bigger or smaller."));
+        background = add(new Setting.Bool("Background", true).help("Draws a dark box behind it so it is easy to read."));
+        backgroundColor = add(new Setting.Color("Background colour", 0x80000000).<Setting.Color>showIf(background::on).help("Colour and see-through amount of the box."));
+        textColor = add(new Setting.Color("Text colour", 0xFFFFFFFF, false).help("Colour of the text."));
+        textShadow = add(new Setting.Bool("Text shadow", true).help("Adds a small shadow under the text."));
+        header("Options");
     }
 
-    protected HudModule(String id, String name, Category cat, String glyph, String desc, boolean defaultOn, double x, double y) {
-        super(id, name, cat, glyph, desc, defaultOn);
-        this.x = this.defX = x; this.y = this.defY = y;
-    }
+    /** Hides the generic text settings for elements that draw no text. */
+    protected void noTextSettings() { settings.remove(textColor); settings.remove(textShadow); }
 
     public void resetPosition() { x = defX; y = defY; }
 
-    /** Draw at the local origin and return {width, height} in unscaled pixels, or null to draw nothing. */
-    protected abstract int[] draw(GuiGraphicsExtractor g, Font font, boolean preview);
+    /**
+     * Draw at the local origin and return {width, height} in unscaled GUI pixels, or null to
+     * draw nothing. {@code preview} is true in Edit HUD, where sample data should be shown.
+     */
+    protected abstract int[] draw(GuiGraphicsExtractor g, HudDraw d, boolean preview);
 
-    public final void render(GuiGraphicsExtractor g, Font font, int screenW, int screenH, boolean preview) {
-        float s = scale.v() / 100f;
-        int px = (int) Math.round(x * screenW), py = (int) Math.round(y * screenH);
-        // keep fully on screen
-        px = Math.max(0, Math.min(px, screenW - drawnW));
-        py = Math.max(0, Math.min(py, screenH - drawnH));
+    public final void render(GuiGraphicsExtractor g, int screenW, int screenH, boolean preview) {
+        float s = scale.f();
+        int px = screenX(screenW), py = screenY(screenH);
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(px, py);
         pose.scale(s, s);
-        int[] size = draw(g, font, preview);
-        pose.popMatrix();
+        int[] size;
+        try { size = draw(g, new HudDraw(g, this), preview); }
+        finally { pose.popMatrix(); }
         if (size == null) { drawnW = drawnH = 0; return; }
         drawnW = Math.round(size[0] * s);
         drawnH = Math.round(size[1] * s);
     }
 
-    /** Screen-space top-left (clamped exactly like render()). */
-    public int screenX(int screenW) { return Math.max(0, Math.min((int) Math.round(x * screenW), screenW - drawnW)); }
-    public int screenY(int screenH) { return Math.max(0, Math.min((int) Math.round(y * screenH), screenH - drawnH)); }
+    /** Position is a fraction of the free space, so x = 1 keeps the element flush with the right edge whatever its width. */
+    public int screenX(int screenW) { return (int) Math.round(Math.max(0, Math.min(1, x)) * Math.max(0, screenW - drawnW)); }
+    public int screenY(int screenH) { return (int) Math.round(Math.max(0, Math.min(1, y)) * Math.max(0, screenH - drawnH)); }
 
-    /** Standard GenX text box. */
-    protected int[] textBox(GuiGraphicsExtractor g, Font font, String text) {
-        int w = font.width(text) + 10, h = font.lineHeight + 7;
-        if (background.on()) {
-            g.fill(0, 0, w, h, 0x8C000000);
-            g.fill(0, 0, 2, h, 0xFF8BE33A);   // GenX accent bar
-        }
-        g.text(font, text, 6, 4, color.argb(), true);
-        return new int[]{w, h};
+    /** Moves the element so its top-left is at the given GUI pixel position. */
+    public void moveTo(int px, int py, int screenW, int screenH) {
+        int fw = Math.max(1, screenW - drawnW), fh = Math.max(1, screenH - drawnH);
+        x = Math.max(0, Math.min(1, px / (double) fw));
+        y = Math.max(0, Math.min(1, py / (double) fh));
     }
 }

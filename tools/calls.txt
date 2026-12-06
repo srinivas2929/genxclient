@@ -48,3 +48,4 @@ net.minecraft.client.multiplayer.MultiPlayerGameMode
 net.minecraft.client.renderer.extract.LevelExtractor
 net.minecraft.client.multiplayer.ServerList
 net.minecraft.client.gui.screens.multiplayer.ServerSelectionList
+net.minecraft.client.gui.screens.worldselection.CreateWorldScreen

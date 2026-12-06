@@ -11,66 +11,78 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
-import com.mojang.blaze3d.platform.InputConstants;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
-/** Persists module states, settings and HUD layout to config/genxclient.json. */
+/**
+ * Saves mod on/off states, settings and HUD layout to config/genxclient.json. The file from
+ * older GenX Client versions is backed up once (genxclient.json.bak-v1) before it is replaced.
+ */
 public final class ConfigStore {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static int menuKey = InputConstants.KEY_RSHIFT;
-    public static boolean customServerScreen = true;
-    public static boolean pauseMenuExtras = true;
+    private static final int VERSION = 2;
+    public static boolean animations = true;
 
     private ConfigStore() {}
 
-    public static int menuKey() { return menuKey; }
-    public static void setMenuKey(int k) { menuKey = k; GenXClient.markDirty(); }
+    public static int menuKey() { return Modules.clientSettings().menuKey.code(); }
 
     private static Path file() { return FabricLoader.getInstance().getConfigDir().resolve("genxclient.json"); }
 
     public static void load() {
         Path f = file();
-        if (!Files.exists(f)) {
-            for (Module m : Modules.all()) if (m.isEnabled()) m.loadEnabled(true);
-            return;
-        }
         try {
-            JsonObject root = JsonParser.parseString(Files.readString(f, StandardCharsets.UTF_8)).getAsJsonObject();
-            if (root.has("menuKey")) menuKey = root.get("menuKey").getAsInt();
-            if (root.has("customServerScreen")) customServerScreen = root.get("customServerScreen").getAsBoolean();
-            if (root.has("pauseMenuExtras")) pauseMenuExtras = root.get("pauseMenuExtras").getAsBoolean();
-            JsonObject mods = root.has("modules") ? root.getAsJsonObject("modules") : new JsonObject();
-            for (Module m : Modules.all()) {
-                JsonObject o = mods.has(m.id) ? mods.getAsJsonObject(m.id) : null;
-                if (o == null) { if (m.isEnabled()) m.loadEnabled(true); continue; }
-                JsonObject s = o.has("settings") ? o.getAsJsonObject("settings") : new JsonObject();
-                for (Setting<?> st : m.settings) st.fromJson(s.get(st.name));
-                if (o.has("favourite")) m.favourite = o.get("favourite").getAsBoolean();
-                if (m instanceof HudModule h && o.has("x")) { h.x = o.get("x").getAsDouble(); h.y = o.get("y").getAsDouble(); }
-                m.loadEnabled(o.has("enabled") ? o.get("enabled").getAsBoolean() : m.defaultOn());
+            if (Files.exists(f)) {
+                JsonObject root = JsonParser.parseString(Files.readString(f, StandardCharsets.UTF_8)).getAsJsonObject();
+                int ver = root.has("version") ? root.get("version").getAsInt() : 1;
+                if (ver < VERSION) {
+                    Path bak = f.resolveSibling("genxclient.json.bak-v" + ver);
+                    if (!Files.exists(bak)) Files.copy(f, bak);
+                    GenXClient.LOG.info("Old GenX Client config backed up to {}; starting with new defaults", bak.getFileName());
+                } else {
+                    read(root);
+                }
             }
         } catch (Exception e) {
             GenXClient.LOG.error("Could not read {}, using defaults", f, e);
         }
+        for (Module m : Modules.all()) if (!loaded.contains(m)) m.loadEnabled(m.defaultOn());
+        animations = Modules.clientSettings().animations.on();
+    }
+
+    private static final java.util.Set<Module> loaded = new java.util.HashSet<>();
+
+    private static void read(JsonObject root) {
+        JsonObject mods = root.has("modules") ? root.getAsJsonObject("modules") : new JsonObject();
+        for (Module m : Modules.all()) {
+            if (!mods.has(m.id)) continue;
+            JsonObject o = mods.getAsJsonObject(m.id);
+            JsonObject s = o.has("settings") ? o.getAsJsonObject("settings") : new JsonObject();
+            for (Setting<?> st : m.settings) {
+                try { st.fromJson(s.get(st.key())); } catch (Exception ignored) {}
+            }
+            if (o.has("favourite")) m.favourite = o.get("favourite").getAsBoolean();
+            if (m instanceof HudModule h && o.has("x")) { h.x = o.get("x").getAsDouble(); h.y = o.get("y").getAsDouble(); }
+            m.loadEnabled(o.has("enabled") ? o.get("enabled").getAsBoolean() : m.defaultOn());
+            loaded.add(m);
+        }
     }
 
     public static void save() {
+        animations = Modules.clientSettings().animations.on();
         JsonObject root = new JsonObject();
-        root.addProperty("menuKey", menuKey);
-        root.addProperty("customServerScreen", customServerScreen);
-        root.addProperty("pauseMenuExtras", pauseMenuExtras);
+        root.addProperty("version", VERSION);
         JsonObject mods = new JsonObject();
         for (Module m : Modules.all()) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", m.isEnabled());
-            o.addProperty("favourite", m.favourite);
+            if (m.favourite) o.addProperty("favourite", true);
             if (m instanceof HudModule h) { o.addProperty("x", h.x); o.addProperty("y", h.y); }
             JsonObject s = new JsonObject();
-            for (Setting<?> st : m.settings) { JsonElement e = st.toJson(); s.add(st.name, e); }
+            for (Setting<?> st : m.settings) { JsonElement e = st.toJson(); if (e != null) s.add(st.key(), e); }
             o.add("settings", s);
             mods.add(m.id, o);
         }

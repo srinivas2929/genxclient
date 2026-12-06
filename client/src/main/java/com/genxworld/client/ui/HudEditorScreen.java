@@ -1,117 +1,199 @@
 package com.genxworld.client.ui;
 
+import com.genxworld.client.GenXClient;
 import com.genxworld.client.config.ConfigStore;
 import com.genxworld.client.module.HudModule;
 import com.genxworld.client.module.Modules;
-import com.genxworld.client.util.Input;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** Drag HUD elements, scroll to resize, right-click to toggle their background. */
+/**
+ * Edit HUD: drag elements to move them, scroll over one to resize it, right-click to open
+ * its options. Elements snap to the screen edges, the centre lines and each other.
+ */
 public class HudEditorScreen extends Screen {
     private static final int SNAP = 4;
     private final Screen parent;
-    private final Input.Mouse mouse = new Input.Mouse();
-    private HudModule dragging;
-    private int offX, offY;
-    private boolean snappedX, snappedY;
+    private HudModule selected, dragging;
+    private int grabX, grabY;
+    private boolean snapX, snapY;
+    private int guideX = -1, guideY = -1;
+    private int mx, my;
 
     public HudEditorScreen(Screen parent) {
         super(Component.literal("Edit HUD"));
         this.parent = parent;
     }
 
+    @Override public boolean isPauseScreen() { return false; }
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float d) {}
+    @Override public void onClose() { ConfigStore.save(); minecraft.gui.setScreen(parent); }
+
     @Override
-    protected void init() {
-        int y = height - 28, w = 90;
-        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 - w - w / 2 - 4, y, w, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Mod menu"), b -> minecraft.gui.setScreen(new ModMenuScreen(parent))).bounds(width / 2 - w / 2, y, w, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Reset layout"), b -> { for (HudModule m : Modules.hud()) m.resetPosition(); })
-            .bounds(width / 2 + w / 2 + 4, y, w, 20).build());
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        Anim.frame();
+        mx = mouseX; my = mouseY;
+        g.fill(0, 0, width, height, 0x40000000);
+        // faint centre lines
+        g.fill(width / 2, 0, width / 2 + 1, height, 0x14FFFFFF);
+        g.fill(0, height / 2, width, height / 2 + 1, 0x14FFFFFF);
+
+        HudModule hover = null;
+        for (HudModule m : Modules.hud()) {
+            if (!m.isEnabled()) continue;
+            try { m.render(g, width, height, true); } catch (Throwable t) { continue; }
+            int x = m.screenX(width), y = m.screenY(height), w = Math.max(8, m.drawnW), h = Math.max(8, m.drawnH);
+            boolean over = mx >= x && my >= y && mx < x + w && my < y + h;
+            if (over) hover = m;
+            int c = m == selected || m == dragging ? Theme.ACCENT : over ? 0xB0FFFFFF : 0x50FFFFFF;
+            outline(g, x - 1, y - 1, w + 2, h + 2, c);
+        }
+        if (guideX >= 0) g.fill(guideX, 0, guideX + 1, height, 0xAA7BD64F);
+        if (guideY >= 0) g.fill(0, guideY, width, guideY + 1, 0xAA7BD64F);
+
+        HudModule label = dragging != null ? dragging : hover != null ? hover : selected;
+        if (label != null) {
+            int x = label.screenX(width), y = label.screenY(height);
+            String name = label.name + "  " + Math.round(label.scale.v() * 100) + "%";
+            float w = Ui.width(name, Ui.SMALL) + 10;
+            float ly = y - 14 < 2 ? y + label.drawnH + 3 : y - 14;
+            float lx = Math.max(2, Math.min(width - w - 2, x));
+            Ui.round(g, lx, ly, w, 12, 3, 0xE0101312);
+            Ui.text(g, name, lx + 5, ly + (12 - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, Theme.FG);
+        }
+
+        // toolbar
+        float bw = 254, bx = (width - bw) / 2f, by = 8;
+        Ui.shadow(g, bx, by, bw, 26, 7, 6, 120);
+        Ui.hairline(g, bx, by, bw, 26, 7, Theme.LINE_STRONG, 0xF0101312);
+        tool(g, bx + 4, by + 4, 70, "Done", true);
+        tool(g, bx + 78, by + 4, 82, "All mods", false);
+        tool(g, bx + 164, by + 4, 86, "Reset layout", false);
+        String tip = "Drag to move  -  Scroll to resize  -  Right-click for options";
+        float tw = Ui.width(tip, Ui.SMALL) + 12;
+        Ui.round(g, (width - tw) / 2f, height - 18, tw, 12, 3, 0xC0101312);
+        Ui.centered(g, tip, width / 2f, height - 18 + (12 - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, Theme.FG2, false);
     }
 
-    @Override public boolean isPauseScreen() { return false; }
+    private void tool(GuiGraphicsExtractor g, float x, float y, float w, String label, boolean primary) {
+        boolean h = Ui.inside(mx, my, x, y, w, 18);
+        if (primary) Ui.round(g, x, y, w, 18, 5, h ? 0xFF8CE361 : Theme.ACCENT);
+        else Ui.round(g, x, y, w, 18, 5, h ? Theme.HOVER : Theme.ELEV);
+        Ui.centered(g, label, x + w / 2, y + (18 - Ui.lineH(Ui.BODY)) / 2, Ui.BODY, primary ? Theme.ACCENT_TEXT : Theme.FG, true);
+    }
 
-    @Override
-    public void onClose() {
-        ConfigStore.save();
-        minecraft.gui.setScreen(parent);
+    private static void outline(GuiGraphicsExtractor g, int x, int y, int w, int h, int c) {
+        g.fill(x, y, x + w, y + 1, c);
+        g.fill(x, y + h - 1, x + w, y + h, c);
+        g.fill(x, y, x + 1, y + h, c);
+        g.fill(x + w - 1, y, x + w, y + h, c);
     }
 
     private HudModule at(double x, double y) {
-        for (int i = Modules.hud().size() - 1; i >= 0; i--) {
-            HudModule m = Modules.hud().get(i);
-            if (m.isEnabled() && m.drawnW > 0 && Gfx.inside(x, y, m.screenX(width) - 2, m.screenY(height) - 2, m.drawnW + 4, m.drawnH + 4)) return m;
+        HudModule found = null;
+        for (HudModule m : Modules.hud()) {
+            if (!m.isEnabled()) continue;
+            int sx = m.screenX(width), sy = m.screenY(height), w = Math.max(8, m.drawnW), h = Math.max(8, m.drawnH);
+            if (x >= sx && y >= sy && x < sx + w && y < sy + h) found = m;
         }
-        return null;
+        return found;
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        HudModule m = at(mouseX, mouseY);
-        if (m != null) m.scale.nudge(scrollY > 0 ? 1 : -1);
+    public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
+        double x = e.x(), y = e.y();
+        float bw = 254, bx = (width - bw) / 2f, by = 8;
+        if (Ui.inside(x, y, bx, by, bw, 26)) {
+            if (Ui.inside(x, y, bx + 4, by + 4, 70, 18)) onClose();
+            else if (Ui.inside(x, y, bx + 78, by + 4, 82, 18)) { ConfigStore.save(); minecraft.gui.setScreen(new ModMenuScreen(parent)); }
+            else if (Ui.inside(x, y, bx + 164, by + 4, 86, 18)) { for (HudModule m : Modules.hud()) m.resetPosition(); GenXClient.markDirty(); }
+            return true;
+        }
+        HudModule m = at(x, y);
+        if (m == null) { selected = null; return true; }
+        if (e.button() == 1) {
+            ConfigStore.save();
+            minecraft.gui.setScreen(new ModMenuScreen(this).openSettings(m));
+            return true;
+        }
+        selected = dragging = m;
+        grabX = (int) x - m.screenX(width);
+        grabY = (int) y - m.screenY(height);
         return true;
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        mouse.update();
-        g.fill(0, 0, width, height, 0x40000000);
-        // centre guides
-        int guide = 0x30FFFFFF;
-        g.fill(width / 2, 0, width / 2 + 1, height, snappedX ? Theme.ACCENT : guide);
-        g.fill(0, height / 2, width, height / 2 + 1, snappedY ? Theme.ACCENT : guide);
-
-        if (mouse.leftClicked()) {
-            HudModule m = at(mouseX, mouseY);
-            if (m != null) { dragging = m; offX = mouseX - m.screenX(width); offY = mouseY - m.screenY(height); }
+    public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
+        if (dragging == null) return false;
+        int w = dragging.drawnW, h = dragging.drawnH;
+        int nx = (int) e.x() - grabX, ny = (int) e.y() - grabY;
+        guideX = guideY = -1;
+        if (!e.hasShiftDown()) {
+            int[] sx = snap(nx, w, width, true), sy = snap(ny, h, height, false);
+            nx = sx[0]; guideX = sx[1];
+            ny = sy[0]; guideY = sy[1];
         }
-        if (mouse.rightClicked()) {
-            HudModule m = at(mouseX, mouseY);
-            if (m != null) m.background.toggle();
-        }
-        if (dragging != null) {
-            if (mouse.leftHeld()) move(dragging, mouseX - offX, mouseY - offY);
-            else { dragging = null; snappedX = snappedY = false; ConfigStore.save(); }
-        }
-
-        HudModule hovered = dragging != null ? dragging : at(mouseX, mouseY);
-        int shown = 0;
-        for (HudModule m : Modules.hud()) {
-            if (!m.isEnabled()) continue;
-            shown++;
-            try { m.render(g, font, width, height, true); }
-            catch (Throwable t) { continue; }   // one broken element must never take the editor down
-            int x = m.screenX(width), y = m.screenY(height);
-            boolean h = m == hovered;
-            Gfx.outline(g, x - 2, y - 2, m.drawnW + 4, m.drawnH + 4, h ? Theme.ACCENT : 0x70FFFFFF);
-            if (h) {
-                String label = m.name + "  " + m.scale.v() + "%";
-                int ly = y - 13 < 0 ? y + m.drawnH + 4 : y - 13;
-                g.fill(x - 2, ly - 1, x + font.width(label) + 4, ly + 10, 0xC0000000);
-                g.text(font, label, x + 1, ly + 1, Theme.ACCENT, false);
-            }
-        }
-        String hint = shown == 0 ? "No HUD mods are enabled — enable some in the mod menu."
-            : "Drag to move  ·  Scroll to resize  ·  Right-click to toggle background";
-        int hw = font.width(hint) + 16;
-        Gfx.panel(g, width / 2 - hw / 2, 8, hw, 18, 0xC0000000);
-        Gfx.centered(g, hint, width / 2, 13, Theme.TEXT);
-        super.extractRenderState(g, mouseX, mouseY, delta);
+        nx = Math.max(0, Math.min(width - w, nx));
+        ny = Math.max(0, Math.min(height - h, ny));
+        dragging.moveTo(nx, ny, width, height);
+        GenXClient.markDirty();
+        return true;
     }
 
-    private void move(HudModule m, int x, int y) {
-        int w = m.drawnW, h = m.drawnH;
-        snappedX = snappedY = false;
-        if (Math.abs(x + w / 2 - width / 2) < SNAP) { x = width / 2 - w / 2; snappedX = true; }
-        if (Math.abs(y + h / 2 - height / 2) < SNAP) { y = height / 2 - h / 2; snappedY = true; }
-        if (x < SNAP) x = 0;
-        if (y < SNAP) y = 0;
-        if (x + w > width - SNAP) x = width - w;
-        if (y + h > height - SNAP) y = height - h;
-        m.x = x / (double) width;
-        m.y = y / (double) height;
+    /** Returns {snapped position, guide line or -1}. */
+    private int[] snap(int pos, int size, int screen, boolean horizontal) {
+        int best = pos, guide = -1, bestD = SNAP + 1;
+        int[][] candidates = {
+            {2, -1}, {screen - size - 2, -1}, {screen / 2 - size / 2, screen / 2}
+        };
+        for (int[] c : candidates) {
+            int d = Math.abs(pos - c[0]);
+            if (d < bestD) { bestD = d; best = c[0]; guide = c[1]; }
+        }
+        for (HudModule o : Modules.hud()) {
+            if (o == dragging || !o.isEnabled() || o.drawnW == 0) continue;
+            int os = horizontal ? o.screenX(width) : o.screenY(height);
+            int osz = horizontal ? o.drawnW : o.drawnH;
+            int[][] edges = {{os, os}, {os + osz - size, os + osz}, {os + osz + 2, os + osz + 1}, {os - size - 2, os - 1}};
+            for (int[] c : edges) {
+                int d = Math.abs(pos - c[0]);
+                if (d < bestD) { bestD = d; best = c[0]; guide = c[1]; }
+            }
+        }
+        return bestD <= SNAP ? new int[]{best, guide} : new int[]{pos, -1};
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent e) {
+        dragging = null;
+        guideX = guideY = -1;
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double sx, double sy) {
+        HudModule m = at(x, y);
+        if (m == null) m = selected;
+        if (m == null) return false;
+        m.scale.set(m.scale.v() + (sy > 0 ? 0.05 : -0.05));
+        selected = m;
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent e) {
+        if (e.isEscape()) { onClose(); return true; }
+        if (selected != null) {
+            int dx = e.isLeft() ? -1 : e.isRight() ? 1 : 0, dy = e.isUp() ? -1 : e.isDown() ? 1 : 0;
+            if (dx != 0 || dy != 0) {
+                selected.moveTo(selected.screenX(width) + dx, selected.screenY(height) + dy, width, height);
+                GenXClient.markDirty();
+                return true;
+            }
+        }
+        return super.keyPressed(e);
     }
 }

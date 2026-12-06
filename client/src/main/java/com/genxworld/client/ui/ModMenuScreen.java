@@ -1,397 +1,653 @@
 package com.genxworld.client.ui;
 
+import com.genxworld.client.GenXClient;
 import com.genxworld.client.config.ConfigStore;
 import com.genxworld.client.module.Category;
-import com.genxworld.client.module.HudModule;
 import com.genxworld.client.module.Module;
 import com.genxworld.client.module.Modules;
 import com.genxworld.client.module.Setting;
 import com.genxworld.client.util.Input;
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * The GenX Client mod menu (Right Shift). Layout: header (logo, clock, search, close),
- * sidebar (categories, tools, client settings) and a grid of module cards, or the
- * settings page of one module.
- *
- * Mouse input is polled each frame (see {@link Input.Mouse}); key binding capture uses
- * keyPressed. The search box is a vanilla EditBox.
+ * The GenX mod menu (Right Shift by default). Sidebar with categories, a grid of mod cards,
+ * and a settings page for every mod. Drawn immediate-mode: every frame records clickable
+ * areas ({@link Hit}) which mouse events then use.
  */
 public class ModMenuScreen extends Screen {
-    private static final int SIDEBAR_W = 132, HEADER_H = 32, CARD_H = 86, GAP = 6, ROW_H = 24;
+    private static final float SIDEBAR = 128, PAD = 12;
 
     private final Screen parent;
-    private final Input.Mouse mouse = new Input.Mouse();
-    private EditBox search;
+    private Category category;          // null = all mods
+    private boolean enabledOnly;
+    private Module open;                // settings page of this mod, or null for the grid
+    private final TextField search = new TextField("Search mods");
+    private final TextField editText = new TextField("");
+    private Setting.Text editingText;
+    private final TextField staticField = new TextField("");
 
-    /** null = all; otherwise a category. */
-    private Category category;
-    private boolean favouritesOnly;
-    private Module editing;
-    private double scroll, settingsScroll, sideScroll;
-    private int sideTop, sideBottom;
-    private Setting.Int draggingSlider;
-    private int sliderX, sliderW;
-    private Setting.Key waitingKey;
-    private boolean waitingMenuKey;
+    private float scroll, scrollTarget, contentH, viewH;
+    private float pageAnim = 1f;
+    private final Map<Object, Float> hoverAnim = new HashMap<>();
 
-    private int px, py, pw, ph, mx, my;
-    private boolean clickConsumed;
+    private final List<Hit> hits = new ArrayList<>();
+    private Drag drag;
+    private Setting.Key capturing;
+    private ColorPicker picker;
+    private Dropdown dropdown;
+    private int mouseX, mouseY;
+    private float clipX0, clipY0, clipX1, clipY1;
+    private boolean clipped;
 
     public ModMenuScreen(Screen parent) {
         super(Component.literal("GenX Client"));
         this.parent = parent;
+        search.onChange = s -> { scrollTarget = 0; };
+        search.maxLength = 40;
+        editText.onChange = s -> { if (editingText != null) editingText.set(s); };
     }
 
-    /** Open straight on a module's settings page. */
-    public ModMenuScreen openSettings(Module m) { this.editing = m; return this; }
+    public ModMenuScreen openSettings(Module m) { this.open = m; return this; }
 
-    public boolean isTyping() { return (search != null && search.isFocused()) || waitingKey != null || waitingMenuKey; }
-
-    @Override
-    protected void init() {
-        pw = Math.min(width - 16, 680);
-        ph = Math.min(height - 16, 400);
-        px = (width - pw) / 2;
-        py = (height - ph) / 2;
-        String old = search == null ? "" : search.getValue();
-        search = new EditBox(font, px + pw - 196, py + 9, 160, 14, Component.literal("Search"));
-        search.setHint(Component.literal("Search mods...").withStyle(ChatFormatting.DARK_GRAY));
-        search.setValue(old);
-        search.setResponder(s -> scroll = 0);
-        addRenderableWidget(search);
-    }
+    /** True while the user is typing or binding a key (the menu key must not close the menu). */
+    public boolean isTyping() { return search.focused || editText.focused || capturing != null || (picker != null && picker.typing()); }
 
     @Override public boolean isPauseScreen() { return false; }
-    @Override public boolean shouldCloseOnEsc() { return waitingKey == null && !waitingMenuKey; }
+    @Override public boolean shouldCloseOnEsc() { return false; }
+    @Override public void onClose() { ConfigStore.save(); minecraft.gui.setScreen(parent); }
 
-    @Override
-    public void onClose() {
-        ConfigStore.save();
-        minecraft.gui.setScreen(parent);
+    // ================================================================== layout
+
+    private float px, py, pw, ph;
+
+    private void layout() {
+        pw = Math.min(width - 24, 620);
+        ph = Math.min(height - 24, 372);
+        px = (width - pw) / 2f;
+        py = (height - ph) / 2f;
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (Gfx.inside(mouseX, mouseY, px, sideTop, SIDEBAR_W + 6, sideBottom - sideTop)) sideScroll -= scrollY * 19;
-        else if (editing == null) scroll -= scrollY * 24; else settingsScroll -= scrollY * 24;
-        return true;
+    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+        super.extractRenderState(g, mx, my, delta);
+        Anim.frame();
+        mouseX = mx; mouseY = my;
+        hits.clear();
+        layout();
+        pageAnim = Ui.approach(pageAnim, 1f, 14f);
+        scroll = Ui.approach(scroll, scrollTarget, 18f);
+
+        Ui.rect(g, 0, 0, width, height, 0x66000000);
+        Ui.shadow(g, px, py, pw, ph, 10, 14, 160);
+        Ui.hairline(g, px, py, pw, ph, 10, 0x1FFFFFFF, Theme.BG);
+
+        drawSidebar(g);
+        float cx = px + SIDEBAR + 1, cw = pw - SIDEBAR - 1;
+        if (open != null) drawSettingsPage(g, cx, py, cw, ph, open);
+        else drawGrid(g, cx, py, cw, ph);
+
+        if (dropdown != null || picker != null) g.nextStratum();
+        if (dropdown != null) dropdown.render(g);
+        if (picker != null) picker.render(g, mx, my);
     }
 
-    // ------------------------------------------------------------------ frame
+    // ================================================================== sidebar
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        mx = mouseX; my = mouseY;
-        mouse.update();
-        clickConsumed = false;
-        if (draggingSlider != null) {
-            if (mouse.leftHeld()) draggingSlider.setFraction((mx - sliderX) / (double) sliderW);
-            else draggingSlider = null;
-        }
-        g.fill(0, 0, width, height, 0x70000000);
-        Gfx.panel(g, px - 1, py - 1, pw + 2, ph + 2, Theme.LINE);
-        Gfx.panel(g, px, py, pw, ph, Theme.PANEL);
-        header(g);
-        sidebar(g);
-        if (editing == null) grid(g); else settingsPage(g);
-        super.extractRenderState(g, mouseX, mouseY, delta);   // search box
-    }
+    private void drawSidebar(GuiGraphicsExtractor g) {
+        float x = px, y = py, w = SIDEBAR;
+        Ui.round(g, x, y, w, ph, 10, Theme.BG2);
+        Ui.rect(g, x + w - 10, y, 10, ph, Theme.BG2);
+        Ui.rect(g, x + w, y, 1f / Ui.scale(), ph, Theme.LINE);
 
-    private boolean clicked(int x, int y, int w, int h) {
-        if (clickConsumed || !mouse.leftClicked() || !Gfx.inside(mx, my, x, y, w, h)) return false;
-        clickConsumed = true;
-        return true;
-    }
+        // brand
+        Ui.round(g, x + PAD, y + 14, 18, 18, 5, Theme.ACCENT);
+        Ui.centered(g, "G", x + PAD + 9, y + 14 + (18 - Ui.lineH(10)) / 2, 10, Theme.ACCENT_TEXT, true);
+        Ui.bold(g, "GenX Client", x + PAD + 24, y + 13, 9.5f, Theme.FG);
+        Ui.text(g, Modules.visible().size() + " built-in mods", x + PAD + 24, y + 24, Ui.SMALL, Theme.FG3);
 
-    private boolean hover(int x, int y, int w, int h) { return Gfx.inside(mx, my, x, y, w, h); }
-
-    // ------------------------------------------------------------------ header
-
-    private void header(GuiGraphicsExtractor g) {
-        Gfx.logo(g, px + 8, py + 6, 20);
-        Gfx.textShadow(g, "GenX Client", px + 34, py + 8, Theme.TEXT);
-        Gfx.text(g, "mods & settings", px + 34, py + 18, Theme.TEXT_DIM);
-        String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd  hh:mm a", Locale.ROOT));
-        int tw = font.width(now) + 16, tx = px + 130;
-        if (tx + tw < px + pw - 206) {   // only when it fits left of the search box
-            Gfx.panel(g, tx, py + 7, tw, 18, Theme.CARD);
-            Gfx.text(g, now, tx + 8, py + 12, Theme.TEXT);
-        }
-        // search frame
-        Gfx.panel(g, px + pw - 200, py + 6, 168, 20, Theme.CARD);
-        // close
-        int cx = px + pw - 26, cy = py + 6;
-        boolean h = hover(cx, cy, 20, 20);
-        Gfx.panel(g, cx, cy, 20, 20, h ? Theme.DANGER : Theme.CARD);
-        Gfx.outline(g, cx, cy, 20, 20, Theme.DANGER);
-        Gfx.centered(g, "✕", cx + 10, cy + 6, h ? 0xFFFFFFFF : Theme.DANGER);
-        if (clicked(cx, cy, 20, 20)) onClose();
-        g.fill(px + 8, py + HEADER_H, px + pw - 8, py + HEADER_H + 1, Theme.LINE);
-    }
-
-    // ------------------------------------------------------------------ sidebar
-
-    /** Click inside the scrollable sidebar area only. */
-    private boolean sideClicked(int y) {
-        return my >= sideTop && my < sideBottom && clicked(px + 8, y, SIDEBAR_W - 6, 17);
-    }
-
-    private int sideItem(GuiGraphicsExtractor g, int y, String label, String right, boolean active) {
-        int x = px + 8, w = SIDEBAR_W - 6, h = 17;
-        boolean hv = hover(x, y, w, h);
-        if (active) Gfx.panel(g, x, y, w, h, Theme.ACCENT);
-        else if (hv) Gfx.panel(g, x, y, w, h, Theme.CARD_HOVER);
-        Gfx.text(g, label, x + 7, y + 5, active ? Theme.ACCENT_TEXT : Theme.TEXT);
-        if (right != null) Gfx.text(g, right, x + w - 6 - font.width(right), y + 5, active ? Theme.ACCENT_TEXT : Theme.TEXT_DIM);
-        return y + h + 2;
-    }
-
-    private void sideLabel(GuiGraphicsExtractor g, int y, String s) { Gfx.text(g, s, px + 12, y, Theme.TEXT_DIM); }
-
-    private void sidebar(GuiGraphicsExtractor g) {
-        sideTop = py + HEADER_H + 6;
-        sideBottom = py + ph - 20;
-        g.enableScissor(px, sideTop, px + SIDEBAR_W + 4, sideBottom);
-        int y = sideTop + 2 - (int) sideScroll;
-        int start = y;
-        sideLabel(g, y, "MODULES"); y += 12;
-        int all = Modules.all().size(), on = (int) Modules.all().stream().filter(Module::isEnabled).count();
-        boolean allActive = editing == null && category == null && !favouritesOnly;
-        if (sideClicked(y)) { category = null; favouritesOnly = false; editing = null; scroll = 0; }
-        y = sideItem(g, y, "All", on + "/" + all, allActive);
-        long favs = Modules.all().stream().filter(m -> m.favourite).count();
-        if (sideClicked(y)) { favouritesOnly = true; category = null; editing = null; scroll = 0; }
-        y = sideItem(g, y, "♥ Favourites", String.valueOf(favs), editing == null && favouritesOnly);
+        float iy = y + 46;
+        Ui.text(g, "MODS", x + PAD, iy, 6.5f, Theme.FG3);
+        iy += 11;
+        iy = sideItem(g, x, iy, w, "All mods", null, Modules.visible().size());
         for (Category c : Category.values()) {
-            long total = Modules.all().stream().filter(m -> m.category == c).count();
-            if (total == 0) continue;
-            long en = Modules.all().stream().filter(m -> m.category == c && m.isEnabled()).count();
-            if (sideClicked(y)) { category = c; favouritesOnly = false; editing = null; scroll = 0; }
-            y = sideItem(g, y, c.label, en + "/" + total, editing == null && !favouritesOnly && category == c);
+            int n = 0;
+            for (Module m : Modules.visible()) if (m.category == c) n++;
+            if (n > 0) iy = sideItem(g, x, iy, w, c.label, c, n);
         }
-        y += 6;
-        sideLabel(g, y, "TOOLS"); y += 12;
-        if (sideClicked(y)) minecraft.gui.setScreen(new HudEditorScreen(this));
-        y = sideItem(g, y, "✥ Edit HUD", null, false);
-        if (sideClicked(y)) { for (HudModule m : Modules.hud()) m.resetPosition(); ConfigStore.save(); }
-        y = sideItem(g, y, "↺ Reset HUD layout", null, false);
-        y += 6;
-        sideLabel(g, y, "CLIENT"); y += 12;
-        if (sideClicked(y)) { waitingMenuKey = true; waitingKey = null; }
-        y = sideItem(g, y, "Menu key", waitingMenuKey ? "press..." : Input.keyName(ConfigStore.menuKey()), waitingMenuKey);
-        if (sideClicked(y)) { ConfigStore.customServerScreen = !ConfigStore.customServerScreen; ConfigStore.save(); }
-        y = sideItem(g, y, "Server list", ConfigStore.customServerScreen ? "GenX" : "Vanilla", false);
-        if (sideClicked(y)) { ConfigStore.pauseMenuExtras = !ConfigStore.pauseMenuExtras; ConfigStore.save(); }
-        y = sideItem(g, y, "Pause extras", ConfigStore.pauseMenuExtras ? "On" : "Off", false);
-        g.disableScissor();
-        int contentH = y - start, viewH = sideBottom - sideTop;
-        sideScroll = Math.max(0, Math.min(sideScroll, Math.max(0, contentH - viewH + 4)));
-        if (contentH > viewH) {   // thin scrollbar
-            int barH = Math.max(12, viewH * viewH / contentH), barY = sideTop + (int) ((viewH - barH) * (sideScroll / Math.max(1, contentH - viewH + 4)));
-            g.fill(px + SIDEBAR_W + 3, barY, px + SIDEBAR_W + 4, barY + barH, Theme.ACCENT);
-        }
-        Gfx.text(g, Input.keyName(ConfigStore.menuKey()).toLowerCase(Locale.ROOT) + " to close", px + 12, py + ph - 14, Theme.TEXT_DIM);
-        g.fill(px + SIDEBAR_W + 6, py + HEADER_H + 6, px + SIDEBAR_W + 7, py + ph - 8, Theme.LINE);
+
+        // bottom buttons
+        float by = py + ph - PAD - 18;
+        button(g, x + PAD, by, w - 2 * PAD, 18, "Client settings", false, () -> { open = Modules.clientSettings(); resetScroll(); });
+        by -= 22;
+        button(g, x + PAD, by, w - 2 * PAD, 18, "Edit HUD", true, () -> minecraft.gui.setScreen(new HudEditorScreen(this)));
     }
 
-    // ------------------------------------------------------------------ module grid
+    private float sideItem(GuiGraphicsExtractor g, float x, float y, float w, String label, Category c, int count) {
+        boolean active = open == null && category == c;
+        float ix = x + 6, iw = w - 12, ih = 18;
+        boolean hover = hovered(ix, y, iw, ih);
+        float h = anim("side" + label, hover || active ? 1 : 0);
+        if (active) Ui.round(g, ix, y, iw, ih, 5, Theme.ACCENT_SOFT);
+        else if (h > 0.01f) Ui.round(g, ix, y, iw, ih, 5, Theme.alpha(Theme.ELEV, h));
+        if (active) Ui.round(g, ix, y + 4, 2.5f, ih - 8, 1.25f, Theme.ACCENT);
+        Ui.text(g, label, ix + 9, y + (ih - Ui.lineH(Ui.BODY)) / 2, Ui.BODY, active ? Theme.FG : Theme.mix(Theme.FG2, Theme.FG, h));
+        String n = String.valueOf(count);
+        Ui.text(g, n, ix + iw - 7 - Ui.width(n, Ui.SMALL), y + (ih - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, active ? Theme.ACCENT : Theme.FG3);
+        hit(ix, y, iw, ih, b -> { category = c; open = null; resetScroll(); });
+        return y + ih + 2;
+    }
 
-    private List<Module> visibleModules() {
-        String q = search.getValue().trim().toLowerCase(Locale.ROOT);
+    // ================================================================== grid of mods
+
+    private List<Module> filtered() {
+        String q = search.value.trim().toLowerCase(Locale.ROOT);
         List<Module> out = new ArrayList<>();
-        for (Module m : Modules.all()) {
-            if (favouritesOnly && !m.favourite) continue;
+        for (Module m : Modules.visible()) {
             if (category != null && m.category != category) continue;
-            if (!q.isEmpty() && !(m.name.toLowerCase(Locale.ROOT).contains(q) || m.description.toLowerCase(Locale.ROOT).contains(q)
-                || m.category.label.toLowerCase(Locale.ROOT).contains(q))) continue;
+            if (enabledOnly && !m.isEnabled()) continue;
+            if (!q.isEmpty() && !(m.name.toLowerCase(Locale.ROOT).contains(q) || m.description.toLowerCase(Locale.ROOT).contains(q))) continue;
             out.add(m);
         }
-        out.sort((a, b) -> Boolean.compare(b.favourite, a.favourite));
         return out;
     }
 
-    private void grid(GuiGraphicsExtractor g) {
-        int ax = px + SIDEBAR_W + 14, ay = py + HEADER_H + 8, aw = pw - SIDEBAR_W - 22, ah = ph - HEADER_H - 16;
-        List<Module> list = visibleModules();
-        int cols = Math.max(2, aw / 150);
-        int cw = (aw - (cols - 1) * GAP) / cols;
-        int rows = (list.size() + cols - 1) / cols;
-        int content = rows * (CARD_H + GAP);
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, content - ah)));
-        if (list.isEmpty()) Gfx.centered(g, "No mods match \"" + search.getValue() + "\"", ax + aw / 2, ay + 40, Theme.TEXT_DIM);
+    private void drawGrid(GuiGraphicsExtractor g, float x, float y, float w, float h) {
+        float hx = x + PAD + 4;
+        String title = category == null ? "All mods" : category.label;
+        String sub = category == null ? "Click a card to turn a mod on or off. Use Options to change how it works." : category.blurb;
+        Ui.bold(g, title, hx, y + 12, Ui.BIG, Theme.FG);
+        Ui.text(g, Ui.ellipsize(sub, Ui.SMALL, w - 230, false), hx, y + 30, Ui.SMALL, Theme.FG3);
 
-        g.enableScissor(ax, ay, ax + aw, ay + ah);
-        boolean inArea = hover(ax, ay, aw, ah);
-        for (int i = 0; i < list.size(); i++) {
-            Module m = list.get(i);
-            int cx = ax + (i % cols) * (cw + GAP), cy = ay + (i / cols) * (CARD_H + GAP) - (int) scroll;
-            if (cy + CARD_H < ay || cy > ay + ah) continue;
-            card(g, m, cx, cy, cw, inArea);
+        float sw = Math.min(150, w * 0.32f), sx = x + w - PAD - 4 - sw, sy = y + 14;
+        search.render(g, sx, sy, sw, 18, hovered(sx, sy, sw, 18));
+        hit(sx, sy, sw, 18, b -> { blurFields(); search.focus(true); });
+        // "On only" chip
+        float cw = Ui.width("On only", Ui.SMALL) + 14, cx = sx - cw - 6;
+        boolean ch = hovered(cx, sy, cw, 18);
+        Ui.hairline(g, cx, sy, cw, 18, 9, enabledOnly ? Theme.ACCENT : ch ? 0x38FFFFFF : Theme.LINE_STRONG, enabledOnly ? 0xFF1A2A14 : Theme.BG2);
+        Ui.text(g, "On only", cx + 7, sy + (18 - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, enabledOnly ? Theme.ACCENT : Theme.FG2);
+        hit(cx, sy, cw, 18, b -> { enabledOnly = !enabledOnly; resetScroll(); });
+
+        float top = y + 46, left = x + PAD, areaW = w - 2 * PAD, areaH = h - (top - y) - PAD;
+        viewH = areaH;
+        List<Module> mods = filtered();
+        float gap = 7, minW = 148;
+        int cols = Math.max(1, (int) ((areaW + gap) / (minW + gap)));
+        float cardW = (areaW - gap * (cols - 1)) / cols, cardH = 62;
+        int rows = (mods.size() + cols - 1) / cols;
+        contentH = rows * (cardH + gap) - gap;
+        clampScroll();
+        clip(g, left - 2, top - 2, areaW + 4, areaH + 4);
+        float a = Anim.easeOut(pageAnim);
+        for (int i = 0; i < mods.size(); i++) {
+            int r = i / cols, c = i % cols;
+            float cx2 = left + c * (cardW + gap), cy2 = top + r * (cardH + gap) - scroll + (1 - a) * 8;
+            if (cy2 + cardH < top - 4 || cy2 > top + areaH + 4) continue;
+            card(g, mods.get(i), cx2, cy2, cardW, cardH);
         }
-        g.disableScissor();
-        if (content > ah) {   // scrollbar
-            int barH = Math.max(20, ah * ah / content), barY = ay + (int) ((ah - barH) * (scroll / (content - ah)));
-            g.fill(ax + aw + 2, ay, ax + aw + 4, ay + ah, 0x40FFFFFF);
-            g.fill(ax + aw + 2, barY, ax + aw + 4, barY + barH, Theme.ACCENT);
-        }
+        if (mods.isEmpty()) Ui.centered(g, "No mods match your search.", left + areaW / 2, top + 30, Ui.BODY, Theme.FG3, false);
+        unclip(g);
+        scrollbar(g, left + areaW + 3, top, areaH);
     }
 
-    private void card(GuiGraphicsExtractor g, Module m, int x, int y, int w, boolean inArea) {
-        boolean hv = inArea && hover(x, y, w, CARD_H);
-        Gfx.panel(g, x, y, w, CARD_H, hv ? Theme.CARD_HOVER : Theme.CARD);
-        if (m.isEnabled()) g.fill(x, y + 2, x + 2, y + CARD_H - 2, Theme.ACCENT);
-        String name = m.name;
-        while (font.width(name) > w - 34 && name.length() > 3) name = name.substring(0, name.length() - 2);
-        if (!name.equals(m.name)) name = name + "…";
-        Gfx.text(g, name, x + 8, y + 8, Theme.TEXT);
-        // favourite heart
-        int hx = x + w - 20, hy = y + 4;
-        boolean hh = inArea && hover(hx, hy, 16, 14);
-        Gfx.panel(g, hx, hy, 16, 14, hh ? Theme.LINE : Theme.PANEL_2);
-        Gfx.centered(g, "♥", hx + 8, hy + 3, m.favourite ? Theme.DANGER : Theme.TEXT_DIM);
-        if (inArea && clicked(hx, hy, 16, 14)) { m.favourite = !m.favourite; ConfigStore.save(); }
-        // glyph
-        var pose = g.pose();
-        pose.pushMatrix();
-        float s = m.glyph.length() > 2 ? 1.6f : 2.4f;
-        pose.translate(x + w / 2f, y + 34);
-        pose.scale(s, s);
-        g.text(font, m.glyph, -font.width(m.glyph) / 2, -4, m.isEnabled() ? Theme.ACCENT : Theme.TEXT_DIM, false);
-        pose.popMatrix();
-        // gear + toggle bar
-        int by = y + CARD_H - 24;
-        boolean gh = inArea && hover(x + 8, by, 18, 16);
-        Gfx.panel(g, x + 8, by, 18, 16, gh ? Theme.LINE : Theme.PANEL_2);
-        Gfx.centered(g, "⚙", x + 17, by + 4, Theme.TEXT);
-        if (inArea && clicked(x + 8, by, 18, 16)) { editing = m; settingsScroll = 0; }
-        int tx = x + 30, tw = w - 38;
-        boolean th = inArea && hover(tx, by, tw, 16);
-        int bg = m.isEnabled() ? (th ? 0xFF9CF04F : Theme.ACCENT) : (th ? 0xFF2E372B : Theme.OFF);
-        Gfx.panel(g, tx, by, tw, 16, bg);
-        Gfx.centered(g, m.isEnabled() ? "Enabled" : "Disabled", tx + tw / 2, by + 4, m.isEnabled() ? Theme.ACCENT_TEXT : Theme.TEXT_DIM);
-        if (inArea && clicked(tx, by, tw, 16)) m.toggle();
-        // clicking the card body also opens settings
-        if (inArea && clicked(x, y, w, CARD_H - 26)) { editing = m; settingsScroll = 0; }
+    private void card(GuiGraphicsExtractor g, Module m, float x, float y, float w, float h) {
+        boolean on = m.isEnabled();
+        boolean hover = hovered(x, y, w, h);
+        float ha = anim("card" + m.id, hover ? 1 : 0);
+        float oa = anim("on" + m.id, on ? 1 : 0);
+        int bg = Theme.mix(Theme.CARD, Theme.HOVER, ha);
+        Ui.hairline(g, x, y, w, h, 7, Theme.mix(Theme.LINE, 0x337BD64F, oa), bg);
+
+        // icon tile
+        float is = 22;
+        Ui.round(g, x + 9, y + 9, is, is, 6, Theme.mix(Theme.ELEV, 0x2E7BD64F, oa));
+        Ui.centered(g, m.icon, x + 9 + is / 2, y + 9 + (is - Ui.lineH(8)) / 2, 8, Theme.mix(Theme.FG2, Theme.ACCENT, oa), true);
+
+        float tx = x + 9 + is + 7, tw = w - (tx - x) - 9;
+        Ui.bold(g, Ui.ellipsize(m.name, Ui.BODY, tw, true), tx, y + 9, Ui.BODY, Theme.FG);
+        Ui.text(g, on ? "On" : "Off", tx, y + 20, Ui.SMALL, on ? Theme.ACCENT : Theme.FG3);
+
+        List<String> lines = Ui.wrap(m.description, 6.5f, w - 18);
+        for (int i = 0; i < Math.min(1, lines.size()); i++) {
+            String ln = lines.size() > 1 ? Ui.ellipsize(lines.get(0) + " " + lines.get(1), 6.5f, w - 18, false) : lines.get(0);
+            Ui.text(g, ln, x + 9, y + 35, 6.5f, Theme.FG3);
+        }
+
+        // footer: options + switch
+        float fy = y + h - 17;
+        if (m.hasSettings()) {
+            float ow = Ui.width("Options", Ui.SMALL) + 12;
+            boolean oh = hovered(x + 6, fy, ow, 13);
+            if (oh) Ui.round(g, x + 6, fy, ow, 13, 4, Theme.ELEV);
+            Ui.text(g, "Options", x + 12, fy + (13 - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, oh ? Theme.FG : Theme.FG2);
+        }
+        toggle(g, x + w - 9 - 24, fy + 0.5f, 24, 12, oa);
+
+        hit(x, y, w, h, b -> {
+            if (b == 1 && m.hasSettings()) { open = m; resetScroll(); return; }
+            m.toggle();
+        });
+        if (m.hasSettings()) hit(x + 6, fy, Ui.width("Options", Ui.SMALL) + 12, 13, b -> { open = m; resetScroll(); });
     }
 
-    // ------------------------------------------------------------------ settings page
+    // ================================================================== settings page
 
-    private void settingsPage(GuiGraphicsExtractor g) {
-        Module m = editing;
-        int ax = px + SIDEBAR_W + 14, ay = py + HEADER_H + 8, aw = pw - SIDEBAR_W - 22, ah = ph - HEADER_H - 16;
-        // top bar
-        boolean bh = hover(ax, ay, 54, 18);
-        Gfx.panel(g, ax, ay, 54, 18, bh ? Theme.LINE : Theme.CARD);
-        Gfx.text(g, "‹ Back", ax + 10, ay + 5, Theme.TEXT);
-        if (clicked(ax, ay, 54, 18)) { editing = null; return; }
-        Gfx.textShadow(g, m.name, ax + 64, ay + 5, Theme.TEXT);
-        Gfx.text(g, m.category.label, ax + 70 + font.width(m.name), ay + 5, Theme.TEXT_DIM);
-        int tw = 70, tx = ax + aw - tw;
-        Gfx.panel(g, tx, ay, tw, 18, m.isEnabled() ? Theme.ACCENT : Theme.OFF);
-        Gfx.centered(g, m.isEnabled() ? "Enabled" : "Disabled", tx + tw / 2, ay + 5, m.isEnabled() ? Theme.ACCENT_TEXT : Theme.TEXT_DIM);
-        if (clicked(tx, ay, tw, 18)) m.toggle();
-        int y = ay + 26;
-        for (FormattedCharSequence line : font.split(Component.literal(m.description), aw)) {
-            g.text(font, line, ax, y, Theme.TEXT_DIM, false);
-            y += 10;
+    private void drawSettingsPage(GuiGraphicsExtractor g, float x, float y, float w, float h, Module m) {
+        float hx = x + PAD + 4;
+        // back
+        float bw = Ui.width("Back", Ui.SMALL) + 18;
+        boolean bh = hovered(hx - 4, y + 10, bw, 14);
+        if (bh) Ui.round(g, hx - 4, y + 10, bw, 14, 4, Theme.ELEV);
+        chevronLeft(g, hx + 1, y + 13.5f, bh ? Theme.FG : Theme.FG2);
+        Ui.text(g, "Back", hx + 9, y + 10 + (14 - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, bh ? Theme.FG : Theme.FG2);
+        hit(hx - 4, y + 10, bw, 14, b -> { open = null; capturing = null; picker = null; dropdown = null; blurFields(); resetScroll(); });
+
+        boolean client = m == Modules.clientSettings();
+        Ui.bold(g, m.name, hx, y + 28, Ui.BIG, Theme.FG);
+        List<String> desc = Ui.wrap(m.description, Ui.SMALL, w - 2 * PAD - 120);
+        float dy = y + 45;
+        for (String l : desc) { Ui.text(g, l, hx, dy, Ui.SMALL, Theme.FG3); dy += Ui.lineH(Ui.SMALL); }
+
+        float rx = x + w - PAD - 4;
+        if (!client) {
+            float oa = anim("on" + m.id, m.isEnabled() ? 1 : 0);
+            toggle(g, rx - 30, y + 31, 30, 15, oa);
+            hit(rx - 30, y + 31, 30, 15, b -> m.toggle());
+            Ui.text(g, m.isEnabled() ? "On" : "Off", rx - 36 - Ui.width(m.isEnabled() ? "On" : "Off", Ui.BODY), y + 31 + (15 - Ui.lineH(Ui.BODY)) / 2, Ui.BODY, m.isEnabled() ? Theme.ACCENT : Theme.FG2);
         }
-        y += 6;
-        g.fill(ax, y, ax + aw, y + 1, Theme.LINE);
-        y += 6;
+        float resetW = Ui.width("Reset to default", Ui.SMALL) + 14;
+        ghostButton(g, rx - resetW, y + 10, resetW, 14, "Reset to default", () -> { m.resetSettings(); GenXClient.markDirty(); });
 
-        int listTop = y, listH = ay + ah - y;
-        int rows = m.settings.size() + (m instanceof HudModule ? 1 : 0);
-        int content = rows * ROW_H;
-        settingsScroll = Math.max(0, Math.min(settingsScroll, Math.max(0, content - listH)));
-        g.enableScissor(ax, listTop, ax + aw, listTop + listH);
-        int ry = listTop - (int) settingsScroll;
-        if (m.settings.isEmpty()) Gfx.text(g, "This mod has no settings — just enable it.", ax, ry + 4, Theme.TEXT_DIM);
+        float top = Math.max(dy + 6, y + 62), left = x + PAD, areaW = w - 2 * PAD, areaH = h - (top - y) - PAD;
+        viewH = areaH;
+        clip(g, left - 2, top - 2, areaW + 4, areaH + 4);
+        float cy = top - scroll + (1 - Anim.easeOut(pageAnim)) * 8;
         for (Setting<?> s : m.settings) {
-            if (ry + ROW_H >= listTop && ry <= listTop + listH) settingRow(g, s, ax, ry, aw, hover(ax, listTop, aw, listH));
-            ry += ROW_H;
+            if (!s.visible()) continue;
+            if (s instanceof Setting.Header hd) {
+                if (nextVisibleIsHeaderOrEnd(m, s)) continue;
+                cy += 6;
+                Ui.text(g, hd.name.toUpperCase(Locale.ROOT), left + 2, cy, 6.5f, Theme.FG3);
+                cy += 12;
+                continue;
+            }
+            cy = settingRow(g, s, left, cy, areaW) + 4;
         }
-        if (m instanceof HudModule hud) {
-            boolean inList = hover(ax, listTop, aw, listH);
-            int bw = 110;
-            boolean h1 = inList && hover(ax, ry + 3, bw, 18), h2 = inList && hover(ax + bw + 6, ry + 3, bw, 18);
-            Gfx.panel(g, ax, ry + 3, bw, 18, h1 ? Theme.LINE : Theme.CARD);
-            Gfx.centered(g, "✥ Edit HUD", ax + bw / 2, ry + 8, Theme.TEXT);
-            Gfx.panel(g, ax + bw + 6, ry + 3, bw, 18, h2 ? Theme.LINE : Theme.CARD);
-            Gfx.centered(g, "↺ Reset position", ax + bw + 6 + bw / 2, ry + 8, Theme.TEXT);
-            if (inList && clicked(ax, ry + 3, bw, 18)) minecraft.gui.setScreen(new HudEditorScreen(this));
-            if (inList && clicked(ax + bw + 6, ry + 3, bw, 18)) { hud.resetPosition(); ConfigStore.save(); }
-        }
-        g.disableScissor();
+        contentH = cy + scroll - top;
+        clampScroll();
+        unclip(g);
+        scrollbar(g, left + areaW + 3, top, areaH);
     }
 
-    private void settingRow(GuiGraphicsExtractor g, Setting<?> s, int x, int y, int w, boolean inList) {
-        if (inList && hover(x, y, w, ROW_H)) g.fill(x - 2, y, x + w, y + ROW_H, 0x18FFFFFF);
-        Gfx.text(g, s.name, x + 2, y + 8, Theme.TEXT);
-        int right = x + w - 4;
+    private boolean nextVisibleIsHeaderOrEnd(Module m, Setting<?> header) {
+        int i = m.settings.indexOf(header);
+        for (int j = i + 1; j < m.settings.size(); j++) {
+            Setting<?> s = m.settings.get(j);
+            if (!s.visible()) continue;
+            return s instanceof Setting.Header;
+        }
+        return true;
+    }
+
+    private float settingRow(GuiGraphicsExtractor g, Setting<?> s, float x, float y, float w) {
+        float ctrlW = controlWidth(s);
+        float textW = w - ctrlW - 30;
+        List<String> help = s.help.isEmpty() ? List.of() : Ui.wrap(s.help, 6.5f, textW);
+        float rowH = Math.max(24, 9 + Ui.lineH(Ui.BODY) + help.size() * Ui.lineH(6.5f) + 2);
+        boolean hover = hovered(x, y, w, rowH);
+        float ha = anim(s, hover ? 1 : 0);
+        Ui.hairline(g, x, y, w, rowH, 6, Theme.LINE, Theme.mix(Theme.SURFACE, Theme.CARD, ha));
+        Ui.text(g, s.name, x + 9, y + 5, Ui.BODY, Theme.FG);
+        float hy = y + 5 + Ui.lineH(Ui.BODY);
+        for (String l : help) { Ui.text(g, l, x + 9, hy, 6.5f, Theme.FG3); hy += Ui.lineH(6.5f); }
+        float cx = x + w - 9 - ctrlW, cy = y + rowH / 2;
+        control(g, s, cx, cy, ctrlW);
+        return y + rowH;
+    }
+
+    private float controlWidth(Setting<?> s) {
+        if (s instanceof Setting.Bool) return 26;
+        if (s instanceof Setting.Num) return 150;
+        if (s instanceof Setting.Choice c) {
+            if (segmented(c)) { float t = 0; for (String o : c.options) t += Ui.width(o, Ui.SMALL) + 14; return t + 4; }
+            float mw = 0; for (String o : c.options) mw = Math.max(mw, Ui.width(o, Ui.SMALL));
+            return Math.min(150, mw + 26);
+        }
+        if (s instanceof Setting.Color) return 64;
+        if (s instanceof Setting.Key) return 86;
+        if (s instanceof Setting.Text) return 130;
+        if (s instanceof Setting.Action a) return Ui.width(a.buttonLabel, Ui.SMALL) + 18;
+        return 0;
+    }
+
+    private static boolean segmented(Setting.Choice c) {
+        if (c.options.length > 3) return false;
+        float t = 0; for (String o : c.options) t += Ui.width(o, Ui.SMALL) + 14;
+        return t <= 170;
+    }
+
+    private void control(GuiGraphicsExtractor g, Setting<?> s, float x, float cy, float w) {
         if (s instanceof Setting.Bool b) {
-            int sx = right - 28, sy = y + 6;
-            Gfx.panel(g, sx, sy, 28, 12, b.on() ? Theme.ACCENT : Theme.OFF);
-            g.fill(b.on() ? sx + 16 : sx + 2, sy + 2, b.on() ? sx + 26 : sx + 12, sy + 10, 0xFFFFFFFF);
-            if (inList && clicked(x, y, w, ROW_H)) b.toggle();
-        } else if (s instanceof Setting.Int n) {
-            int sw = 130, sx = right - sw, sy = y + 10;
-            String v = n.v() + n.suffix;
-            Gfx.text(g, v, sx - 8 - font.width(v), y + 8, Theme.ACCENT);
-            g.fill(sx, sy, sx + sw, sy + 4, Theme.OFF);
-            int fx = sx + (int) Math.round(n.fraction() * sw);
-            g.fill(sx, sy, fx, sy + 4, Theme.ACCENT);
-            g.fill(fx - 2, sy - 3, fx + 3, sy + 7, 0xFFFFFFFF);
-            if (inList && clicked(sx - 4, y, sw + 8, ROW_H)) { draggingSlider = n; sliderX = sx; sliderW = sw; n.setFraction((mx - sx) / (double) sw); }
-        } else if (s instanceof Setting.Color c) {
-            int bw = 110, bx = right - bw;
-            choiceBox(g, c, bx, y + 4, bw, inList);
-            g.fill(bx - 18, y + 6, bx - 6, y + 18, 0xFF000000);
-            g.fill(bx - 17, y + 7, bx - 7, y + 17, c.argb());
+            float a = anim("tg" + System.identityHashCode(b), b.on() ? 1 : 0);
+            toggle(g, x, cy - 6.5f, 26, 13, a);
+            hit(x - 4, cy - 10, 34, 20, k -> b.toggle());
+        } else if (s instanceof Setting.Num n) {
+            String val = n.display();
+            float vw = 40;
+            float tx = x + vw + 4, tw = w - vw - 4;
+            Ui.text(g, val, x + vw - Ui.width(val, Ui.SMALL), cy - Ui.lineH(Ui.SMALL) / 2, Ui.SMALL, Theme.FG2);
+            float f = (float) n.fraction();
+            boolean hover = hovered(tx - 4, cy - 7, tw + 8, 14) || (drag != null && drag.owner == n);
+            Ui.round(g, tx, cy - 1.5f, tw, 3, 1.5f, Theme.OFF);
+            Ui.round(g, tx, cy - 1.5f, Math.max(3, tw * f), 3, 1.5f, Theme.ACCENT);
+            float kr = hover ? 4.5f : 4f;
+            Ui.circleFill(g, tx + tw * f, cy, kr + 0.75f, 0x55000000);
+            Ui.circleFill(g, tx + tw * f, cy, kr, Theme.FG);
+            final float fx = tx, fw = tw;
+            dragHit(tx - 5, cy - 8, tw + 10, 16, n, (mx, my) -> n.setFraction((mx - fx) / fw));
         } else if (s instanceof Setting.Choice c) {
-            choiceBox(g, c, right - 110, y + 4, 110, inList);
+            if (segmented(c)) {
+                float bx = x, h = 16;
+                Ui.round(g, x, cy - h / 2, w, h, 5, Theme.BG2);
+                float ix = x + 2;
+                for (int i = 0; i < c.options.length; i++) {
+                    String o = c.options[i];
+                    float ow = Ui.width(o, Ui.SMALL) + 14;
+                    boolean sel = c.index() == i;
+                    boolean hv = hovered(ix, cy - h / 2 + 2, ow, h - 4);
+                    if (sel) Ui.round(g, ix, cy - h / 2 + 2, ow, h - 4, 4, Theme.ELEV);
+                    Ui.text(g, o, ix + 7, cy - Ui.lineH(Ui.SMALL) / 2, Ui.SMALL, sel ? Theme.FG : hv ? Theme.FG2 : Theme.FG3);
+                    final int idx = i;
+                    hit(ix, cy - h / 2 + 2, ow, h - 4, k -> c.set(idx));
+                    ix += ow;
+                }
+            } else {
+                float h = 16;
+                boolean hv = hovered(x, cy - h / 2, w, h);
+                Ui.hairline(g, x, cy - h / 2, w, h, 5, hv ? 0x38FFFFFF : Theme.LINE_STRONG, Theme.BG2);
+                Ui.text(g, Ui.ellipsize(c.label(), Ui.SMALL, w - 22, false), x + 7, cy - Ui.lineH(Ui.SMALL) / 2, Ui.SMALL, Theme.FG);
+                chevronDown(g, x + w - 11, cy - 1, Theme.FG2);
+                final float dx = x, dy = cy + h / 2 + 2;
+                hit(x, cy - h / 2, w, h, k -> {
+                    if (k == 1) { c.cycle(1); return; }
+                    dropdown = new Dropdown(c, dx, dy, w);
+                });
+            }
+        } else if (s instanceof Setting.Color col) {
+            float h = 14, sw = 22;
+            boolean hv = hovered(x, cy - h / 2, w, h);
+            checker(g, x, cy - h / 2, sw, h);
+            Ui.round(g, x, cy - h / 2, sw, h, 4, col.argb());
+            Ui.round(g, x, cy - h / 2, sw, h, 4, 0);
+            String hex = col.chroma() ? "Rainbow" : String.format("#%06X", col.raw() & 0xFFFFFF);
+            Ui.text(g, hex, x + sw + 6, cy - Ui.lineH(Ui.SMALL) / 2, Ui.SMALL, hv ? Theme.FG : Theme.FG2);
+            final float ax = x;
+            hit(x, cy - h / 2, w, h, k -> picker = new ColorPicker(col, Math.min(ax, px + pw - 176), cy + h / 2 + 3, py + ph));
         } else if (s instanceof Setting.Key k) {
-            int bw = 100, bx = right - bw;
-            boolean waiting = waitingKey == k;
-            Gfx.panel(g, bx, y + 4, bw, 16, waiting ? Theme.ACCENT : Theme.CARD);
-            Gfx.centered(g, waiting ? "Press a key…" : Input.keyName(k.code()), bx + bw / 2, y + 8, waiting ? Theme.ACCENT_TEXT : Theme.TEXT);
-            if (inList && clicked(bx, y + 4, bw, 16)) { waitingKey = k; waitingMenuKey = false; }
+            boolean cap = capturing == k;
+            String label = cap ? "Press a key..." : Input.name(k.code());
+            float h = 16;
+            boolean hv = hovered(x, cy - h / 2, w, h);
+            Ui.hairline(g, x, cy - h / 2, w, h, 5, cap ? Theme.ACCENT : hv ? 0x38FFFFFF : Theme.LINE_STRONG, cap ? 0xFF1A2A14 : Theme.BG2);
+            Ui.centered(g, Ui.ellipsize(label, Ui.SMALL, w - 8, false), x + w / 2, cy - Ui.lineH(Ui.SMALL) / 2, Ui.SMALL, cap ? Theme.ACCENT : Theme.FG, false);
+            hit(x, cy - h / 2, w, h, b -> { blurFields(); capturing = k; });
+        } else if (s instanceof Setting.Text t) {
+            float h = 16;
+            boolean editing = editingText == t && editText.focused;
+            TextField tf = editing ? editText : staticField;
+            if (!editing) { staticField.set(t.get()); staticField.focused = false; }
+            tf.render(g, x, cy - h / 2, w, h, hovered(x, cy - h / 2, w, h));
+            hit(x, cy - h / 2, w, h, b -> {
+                blurFields();
+                editingText = t;
+                editText.maxLength = t.maxLength;
+                editText.set(t.get());
+                editText.focus(true);
+            });
+        } else if (s instanceof Setting.Action a) {
+            ghostButton(g, x, cy - 8, w, 16, a.buttonLabel, a.action);
         }
     }
 
-    private void choiceBox(GuiGraphicsExtractor g, Setting.Choice c, int x, int y, int w, boolean inList) {
-        Gfx.panel(g, x, y, w, 16, Theme.CARD);
-        boolean l = inList && hover(x, y, 16, 16), r = inList && hover(x + w - 16, y, 16, 16);
-        Gfx.centered(g, "‹", x + 8, y + 4, l ? Theme.ACCENT : Theme.TEXT_DIM);
-        Gfx.centered(g, "›", x + w - 8, y + 4, r ? Theme.ACCENT : Theme.TEXT_DIM);
-        Gfx.centered(g, c.label(), x + w / 2, y + 4, Theme.TEXT);
-        if (inList && clicked(x, y, w / 2, 16)) c.cycle(-1);
-        else if (inList && clicked(x + w / 2, y, w - w / 2, 16)) c.cycle(1);
+    // ================================================================== widgets
+
+    private void toggle(GuiGraphicsExtractor g, float x, float y, float w, float h, float t) {
+        int track = Theme.mix(Theme.OFF, Theme.ACCENT, t);
+        Ui.round(g, x, y, w, h, h / 2, track);
+        float r = h / 2 - 1.5f;
+        float kx = x + 1.5f + r + (w - 3 - 2 * r) * t;
+        Ui.circleFill(g, kx, y + h / 2 + 0.4f, r + 0.4f, 0x40000000);
+        Ui.circleFill(g, kx, y + h / 2, r, Theme.mix(0xFFCDD3CF, 0xFFFFFFFF, t));
     }
 
-    // ------------------------------------------------------------------ key binding capture
+    private void button(GuiGraphicsExtractor g, float x, float y, float w, float h, String label, boolean primary, Runnable action) {
+        boolean hover = hovered(x, y, w, h);
+        float a = anim("btn" + label, hover ? 1 : 0);
+        if (primary) Ui.round(g, x, y, w, h, 5, Theme.mix(Theme.ACCENT, 0xFF8CE361, a));
+        else Ui.hairline(g, x, y, w, h, 5, Theme.LINE_STRONG, Theme.mix(Theme.ELEV, Theme.HOVER, a));
+        Ui.centered(g, label, x + w / 2, y + (h - Ui.lineH(Ui.BODY)) / 2, Ui.BODY, primary ? Theme.ACCENT_TEXT : Theme.FG, true);
+        hit(x, y, w, h, b -> action.run());
+    }
+
+    private void ghostButton(GuiGraphicsExtractor g, float x, float y, float w, float h, String label, Runnable action) {
+        boolean hover = hovered(x, y, w, h);
+        Ui.hairline(g, x, y, w, h, 4, hover ? 0x38FFFFFF : Theme.LINE_STRONG, hover ? Theme.HOVER : Theme.ELEV);
+        Ui.centered(g, label, x + w / 2, y + (h - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, hover ? Theme.FG : Theme.FG2, false);
+        hit(x, y, w, h, b -> action.run());
+    }
+
+    static void checker(GuiGraphicsExtractor g, float x, float y, float w, float h) {
+        Ui.round(g, x, y, w, h, 4, 0xFFBFBFBF);
+        float c = 3.5f;
+        for (float yy = 0; yy < h; yy += c) for (float xx = 0; xx < w; xx += c) {
+            if ((((int) (xx / c) + (int) (yy / c)) & 1) == 0) continue;
+            Ui.rect(g, x + xx + 0.5f, y + yy + 0.5f, Math.min(c, w - xx - 1), Math.min(c, h - yy - 1), 0xFF8A8A8A);
+        }
+    }
+
+    private static void chevronLeft(GuiGraphicsExtractor g, float x, float y, int c) {
+        for (int i = 0; i < 4; i++) { Ui.rect(g, x + i, y + 3 - i, 1.2f, 1.2f, c); Ui.rect(g, x + i, y + 3 + i, 1.2f, 1.2f, c); }
+    }
+
+    private static void chevronDown(GuiGraphicsExtractor g, float x, float y, int c) {
+        for (int i = 0; i < 4; i++) { Ui.rect(g, x + i, y + i * 0.75f - 1, 1.2f, 1.2f, c); Ui.rect(g, x + 6 - i, y + i * 0.75f - 1, 1.2f, 1.2f, c); }
+    }
+
+    private void scrollbar(GuiGraphicsExtractor g, float x, float y, float h) {
+        if (contentH <= viewH + 1) return;
+        float th = Math.max(20, h * viewH / contentH);
+        float ty = y + (h - th) * (scroll / (contentH - viewH));
+        Ui.round(g, x, ty, 2.5f, th, 1.25f, 0x40FFFFFF);
+    }
+
+    // ================================================================== state helpers
+
+    private float anim(Object key, float target) {
+        float v = hoverAnim.getOrDefault(key, target);
+        v = Ui.approach(v, target, 16f);
+        hoverAnim.put(key, v);
+        return v;
+    }
+
+    private boolean hovered(float x, float y, float w, float h) {
+        if (picker != null || dropdown != null) return false;
+        if (clipped && !(mouseX >= clipX0 && mouseX < clipX1 && mouseY >= clipY0 && mouseY < clipY1)) return false;
+        return Ui.inside(mouseX, mouseY, x, y, w, h);
+    }
+
+    private void clip(GuiGraphicsExtractor g, float x, float y, float w, float h) {
+        clipped = true; clipX0 = x; clipY0 = y; clipX1 = x + w; clipY1 = y + h;
+        g.enableScissor((int) x, (int) y, (int) Math.ceil(x + w), (int) Math.ceil(y + h));
+    }
+
+    private void unclip(GuiGraphicsExtractor g) { g.disableScissor(); clipped = false; }
+
+    private void clampScroll() {
+        float max = Math.max(0, contentH - viewH);
+        scrollTarget = Math.max(0, Math.min(max, scrollTarget));
+        scroll = Math.max(0, Math.min(max, scroll));
+    }
+
+    private void resetScroll() { scroll = scrollTarget = 0; pageAnim = 0; }
+
+    private void blurFields() { search.focus(false); editText.focus(false); editingText = null; capturing = null; }
+
+    // ================================================================== input
+
+    interface Click { void at(int button); }
+    interface DragFn { void at(double mx, double my); }
+    record Hit(float x, float y, float w, float h, boolean clipped, float cx0, float cy0, float cx1, float cy1, Click click, Object dragOwner, DragFn drag) {
+        boolean contains(double mx, double my) {
+            if (clipped && !(mx >= cx0 && mx < cx1 && my >= cy0 && my < cy1)) return false;
+            return Ui.inside(mx, my, x, y, w, h);
+        }
+    }
+    record Drag(Object owner, DragFn fn) {}
+
+    private void hit(float x, float y, float w, float h, Click c) {
+        hits.add(new Hit(x, y, w, h, clipped, clipX0, clipY0, clipX1, clipY1, c, null, null));
+    }
+
+    private void dragHit(float x, float y, float w, float h, Object owner, DragFn fn) {
+        hits.add(new Hit(x, y, w, h, clipped, clipX0, clipY0, clipX1, clipY1, null, owner, fn));
+    }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (waitingKey == null && !waitingMenuKey) return super.keyPressed(event);
-        int k = event.key();
-        if (k == InputConstants.KEY_ESCAPE) { waitingKey = null; waitingMenuKey = false; return true; }
-        int code = (k == InputConstants.KEY_BACKSPACE || k == InputConstants.KEY_DELETE) ? 0 : k;
-        if (waitingMenuKey) { if (code != 0) ConfigStore.setMenuKey(code); waitingMenuKey = false; ConfigStore.save(); }
-        else { waitingKey.set(code); waitingKey = null; }
+    public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
+        double mx = e.x(), my = e.y();
+        int button = e.button();
+        if (capturing != null) {   // left click cancels, any other mouse button is bound
+            if (button >= 1) capturing.set(Input.mouseCode(button));
+            capturing = null;
+            return true;
+        }
+        if (picker != null) {
+            if (picker.mouseClicked(mx, my)) return true;
+            picker = null; return true;
+        }
+        if (dropdown != null) {
+            dropdown.mouseClicked(mx, my);
+            dropdown = null; return true;
+        }
+        boolean wasFocused = search.focused || editText.focused;
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            Hit h = hits.get(i);
+            if (!h.contains(mx, my)) continue;
+            if (h.drag != null) { if (button != 0) return true; drag = new Drag(h.dragOwner, h.drag); h.drag.at(mx, my); return true; }
+            if (h.click == null) continue;
+            if (wasFocused) { search.focus(false); editText.focus(false); }
+            h.click.at(button);
+            return true;
+        }
+        blurFields();
+        return super.mouseClicked(e, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
+        if (picker != null) { picker.mouseDragged(e.x(), e.y()); return true; }
+        if (drag != null) { drag.fn.at(e.x(), e.y()); return true; }
+        return super.mouseDragged(e, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent e) {
+        if (picker != null) picker.mouseReleased();
+        drag = null;
+        return super.mouseReleased(e);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (dropdown != null) { dropdown.scroll(sy); return true; }
+        if (picker != null) return true;
+        scrollTarget -= (float) sy * 28;
+        clampScroll();
         return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent e) {
+        int key = e.input();
+        if (capturing != null) {
+            if (e.isEscape()) capturing = null;
+            else if (key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE) { capturing.set(0); capturing = null; }
+            else { capturing.set(InputConstants.getKey(e).getValue()); capturing = null; }
+            return true;
+        }
+        if (picker != null) {
+            if (picker.keyPressed(e)) return true;
+            if (e.isEscape()) { picker = null; return true; }
+        }
+        if (dropdown != null && e.isEscape()) { dropdown = null; return true; }
+        if (search.keyPressed(e)) return true;
+        if (editText.keyPressed(e)) { if (!editText.focused) editingText = null; return true; }
+        if (e.isEscape()) {
+            if (open != null) { open = null; resetScroll(); return true; }
+            onClose();
+            return true;
+        }
+        if (key == ConfigStore.menuKey() && !isTyping()) { onClose(); return true; }
+        // start typing anywhere on the grid = search
+        return super.keyPressed(e);
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent e) {
+        if (capturing != null) return true;
+        if (picker != null && picker.charTyped(e)) return true;
+        if (search.charTyped(e)) return true;
+        if (editText.charTyped(e)) return true;
+        if (open == null && e.isAllowedChatCharacter() && !Character.isWhitespace(e.codepoint())) {
+            search.focus(true);
+            return search.charTyped(e);
+        }
+        return super.charTyped(e);
+    }
+
+    // ================================================================== dropdown
+
+    private final class Dropdown {
+        final Setting.Choice c;
+        final float x, w;
+        float y, off;
+        Dropdown(Setting.Choice c, float x, float y, float w) {
+            this.c = c; this.x = x; this.w = Math.max(w, 90);
+            float h = c.options.length * 15 + 4;
+            this.y = y + h > py + ph - 6 ? y - h - 22 : y;
+        }
+        float h() { return Math.min(c.options.length * 15 + 4, 160); }
+        void render(GuiGraphicsExtractor g) {
+            float h = h();
+            Ui.shadow(g, x, y, w, h, 6, 8, 140);
+            Ui.hairline(g, x, y, w, h, 6, Theme.LINE_STRONG, Theme.ELEV);
+            g.enableScissor((int) x, (int) y + 2, (int) (x + w), (int) (y + h - 2));
+            for (int i = 0; i < c.options.length; i++) {
+                float iy = y + 2 + i * 15 - off;
+                boolean hv = Ui.inside(mouseX, mouseY, x + 2, iy, w - 4, 15);
+                if (hv) Ui.round(g, x + 2, iy, w - 4, 15, 4, Theme.HOVER);
+                boolean sel = c.index() == i;
+                Ui.text(g, c.options[i], x + 9, iy + (15 - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, sel ? Theme.ACCENT : Theme.FG);
+            }
+            g.disableScissor();
+        }
+        void mouseClicked(double mx, double my) {
+            if (!Ui.inside(mx, my, x, y, w, h())) return;
+            int i = (int) ((my - y - 2 + off) / 15);
+            if (i >= 0 && i < c.options.length) c.set(i);
+        }
+        void scroll(double sy) { off = Math.max(0, Math.min(c.options.length * 15 + 4 - h(), off - (float) sy * 15)); }
     }
 }

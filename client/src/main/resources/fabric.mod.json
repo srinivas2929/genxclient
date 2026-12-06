@@ -3,17 +3,27 @@
   "id": "genxclient",
   "version": "${version}",
   "name": "GenX Client",
-  "description": "The GenX World client: built-in HUD, PvP, visual and performance modules, GenX menus and a better multiplayer screen.",
-  "authors": ["GenX World"],
-  "contact": { "homepage": "https://genxworld.in" },
+  "description": "GenX Client: 35 built-in mods (HUD, PvP, camera, visual, world and utility) with a modern mod menu. Everything else stays vanilla.",
+  "authors": [
+    "GenX World"
+  ],
+  "contact": {
+    "homepage": "https://genxworld.in"
+  },
   "license": "All-Rights-Reserved",
   "icon": "assets/genxclient/icon.png",
   "environment": "client",
   "entrypoints": {
-    "client": ["com.genxworld.client.GenXClient"]
+    "client": [
+      "com.genxworld.client.GenXClient"
+    ]
   },
-  "mixins": ["genxclient.mixins.json"],
-  "suggests": { "genxperformance": "*" },
+  "mixins": [
+    "genxclient.mixins.json"
+  ],
+  "suggests": {
+    "genxperformance": "*"
+  },
   "depends": {
     "fabricloader": ">=0.17.0",
     "minecraft": "~${minecraft_version}",

@@ -1,8 +1,16 @@
 package com.genxworld.client.module;
 
+/** Sidebar groups in the mod menu. */
 public enum Category {
-    HUD("HUD"), PVP("PvP"), VISUAL("Visual"), MOVEMENT("Movement"), UTILITY("Utility"), PERFORMANCE("Performance");
+    HUD("HUD", "Things shown on your screen"),
+    PVP("PvP", "Fighting helpers"),
+    VISUAL("Visual", "How the game looks"),
+    CAMERA("Camera", "Zoom, free look and view"),
+    WORLD("World", "Waypoints, time and weather"),
+    UTILITY("Utility", "Chat, tab list and more"),
+    PERFORMANCE("Performance", "Smoother, faster game");
 
     public final String label;
-    Category(String label) { this.label = label; }
+    public final String blurb;
+    Category(String label, String blurb) { this.label = label; this.blurb = blurb; }
 }

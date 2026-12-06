@@ -54,7 +54,7 @@ public final class InfoHud {
                 int c = fps >= 60 ? 0xFF7BD64F : fps >= 30 ? 0xFFF3B74A : 0xFFF06560;
                 return labelStyle.index() == 0 ? d.labelBox("FPS: ", String.valueOf(fps), c) : d.labelBox("", fps + (labelStyle.index() == 1 ? " FPS" : ""), c);
             }
-            return show(d, "FPS", String.valueOf(fps), " FPS");
+            return show(d, "FPS", String.valueOf(fps), labelStyle.index() == 0 ? "" : " FPS");
         }
     }
 

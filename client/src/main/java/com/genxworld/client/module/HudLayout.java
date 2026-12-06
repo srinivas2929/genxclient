@@ -12,8 +12,12 @@ public final class HudLayout {
 
     private HudLayout() {}
 
+    // reused every frame (render thread only) so arranging the HUD allocates nothing
+    private static final List<HudModule> tl = new ArrayList<>(), tr = new ArrayList<>(), bl = new ArrayList<>(),
+        br = new ArrayList<>(), tc = new ArrayList<>(), bc = new ArrayList<>();
+
     public static void arrange(int w, int h) {
-        List<HudModule> tl = new ArrayList<>(), tr = new ArrayList<>(), bl = new ArrayList<>(), br = new ArrayList<>(), tc = new ArrayList<>(), bc = new ArrayList<>();
+        tl.clear(); tr.clear(); bl.clear(); br.clear(); tc.clear(); bc.clear();
         for (HudModule m : Modules.hud()) {
             if (!m.isEnabled() || m.placed) continue;
             double dx = m.defaultX(), dy = m.defaultY();

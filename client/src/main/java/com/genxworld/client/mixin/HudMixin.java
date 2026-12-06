@@ -27,6 +27,7 @@ public abstract class HudMixin {
 
     @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void genx$before(GuiGraphicsExtractor g, DeltaTracker delta, CallbackInfo ci) {
+        com.genxworld.client.util.LagWatch.frame();
         PvpHud.Clicks.sampleFrame();
         MotionBlur.overlay(g);
     }

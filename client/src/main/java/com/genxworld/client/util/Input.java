@@ -16,6 +16,9 @@ public final class Input {
 
     private Input() {}
 
+    /** Minecraft 26.3 (SDL) numbers mouse buttons from 1: left = 1, middle = 2, right = 3. */
+    public static final int LEFT = 1, MIDDLE = 2, RIGHT = 3;
+
     public static int mouseCode(int button) { return -100 - button; }
     public static boolean isMouseCode(int code) { return code <= -100; }
 
@@ -58,7 +61,7 @@ public final class Input {
         if (code == 0) return "None";
         if (isMouseCode(code)) {
             int b = -100 - code;
-            return switch (b) { case 0 -> "Left click"; case 1 -> "Right click"; case 2 -> "Middle click"; default -> "Mouse " + (b + 1); };
+            return switch (b) { case LEFT -> "Left click"; case MIDDLE -> "Middle click"; case RIGHT -> "Right click"; default -> "Mouse " + b; };
         }
         try {
             String s = InputConstants.Type.KEYBOARD.getOrCreate(code).getDisplayName().getString();

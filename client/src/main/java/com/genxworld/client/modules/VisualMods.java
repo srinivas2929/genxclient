@@ -311,7 +311,7 @@ public final class VisualMods {
         try { if (Modules.on(BlockOverlay.class)) Modules.get(BlockOverlay.class).emit(mc); } catch (Throwable ignored) {}
         try { if (Modules.on(Hitboxes.class)) Modules.get(Hitboxes.class).emit(mc, partialTick); } catch (Throwable ignored) {}
         try { if (Modules.on(TntTimer.class)) Modules.get(TntTimer.class).emit(mc, partialTick); } catch (Throwable ignored) {}
-        try { if (Modules.on(WorldMods.Waypoints.class)) Modules.get(WorldMods.Waypoints.class).emitBeams(mc, partialTick); } catch (Throwable ignored) {}
+        try { if (Modules.on(Waypoints.class)) Modules.get(Waypoints.class).emitBeams(mc, partialTick); } catch (Throwable ignored) {}
     }
 
     /** Draws the custom crosshair in place of the vanilla one. */

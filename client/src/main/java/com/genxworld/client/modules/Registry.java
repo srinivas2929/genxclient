@@ -39,7 +39,7 @@ public final class Registry {
         Modules.register(new VisualMods.DamageTint());
         Modules.register(new MotionBlur());
         // World
-        Modules.register(new WorldMods.Waypoints());
+        Modules.register(new Waypoints());
         Modules.register(new WorldMods.TimeChanger());
         Modules.register(new WorldMods.WeatherChanger());
         Modules.register(new VisualMods.TntTimer());

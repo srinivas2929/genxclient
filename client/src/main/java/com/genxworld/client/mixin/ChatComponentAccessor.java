@@ -11,5 +11,6 @@ import java.util.List;
 @Mixin(ChatComponent.class)
 public interface ChatComponentAccessor {
     @Accessor("allMessages") List<GuiMessage> genx$allMessages();
+    @Accessor("trimmedMessages") List<GuiMessage.Line> genx$trimmedMessages();
     @Invoker("refreshTrimmedMessages") void genx$refreshTrimmedMessages();
 }

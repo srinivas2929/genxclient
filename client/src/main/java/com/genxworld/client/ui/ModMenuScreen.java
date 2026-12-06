@@ -26,7 +26,7 @@ import java.util.Map;
  * and a settings page for every mod. Drawn immediate-mode: every frame records clickable
  * areas ({@link Hit}) which mouse events then use.
  */
-public class ModMenuScreen extends Screen {
+public class ModMenuScreen extends Screen implements Nav.GenXScreen {
     private static final float PAD = 12;
 
     private final Screen parent;
@@ -45,6 +45,7 @@ public class ModMenuScreen extends Screen {
     private final List<Hit> hits = new ArrayList<>();
     private Drag drag;
     private Setting.Key capturing;
+    private boolean leftDown;
     private ColorPicker picker;
     private Dropdown dropdown;
     private int mouseX, mouseY;
@@ -59,7 +60,54 @@ public class ModMenuScreen extends Screen {
         editText.onChange = s -> { if (editingText != null) editingText.set(s); };
     }
 
+    private boolean direct;             // opened straight on a settings page: Esc goes back to where we came from
     public ModMenuScreen openSettings(Module m) { this.open = m; return this; }
+    public ModMenuScreen openSettingsDirect(Module m) { this.open = m; this.direct = true; return this; }
+
+    /**
+     * CI self-test: drives the open settings page with synthetic mouse and keyboard events,
+     * the same way the game delivers them. Returns a list of problems (empty = all good).
+     */
+    java.util.List<String> selfTest() {
+        java.util.List<String> bad = new ArrayList<>();
+        var left = new net.minecraft.client.input.MouseButtonInfo(Input.LEFT, 0);
+        // 1. slider: press at the left end, drag to the right end, release
+        Hit slider = null;
+        for (Hit h : hits) if (h.drag != null && h.dragOwner instanceof Setting.Num) { slider = h; break; }
+        if (slider == null) bad.add("no slider found on the settings page");
+        else {
+            Setting.Num n = (Setting.Num) slider.dragOwner;
+            double before = n.v();
+            double cy = slider.y + slider.h / 2;
+            mouseClicked(new MouseButtonEvent(slider.x + 1, cy, left), false);
+            mouseDragged(new MouseButtonEvent(slider.x + slider.w - 1, cy, left), slider.w, 0);
+            double during = n.v();
+            mouseReleased(new MouseButtonEvent(slider.x + slider.w - 1, cy, left));
+            if (Math.abs(during - n.max) > (n.max - n.min) * 0.05) bad.add("slider '" + n.name + "' did not follow the drag (" + before + " -> " + during + ")");
+            if (drag != null || leftDown) bad.add("slider drag did not end on release");
+            n.reset();
+        }
+        // 2. keybind: start capturing, press Esc -> None, screen stays open
+        Setting.Key key = null;
+        for (Module m : Modules.all()) for (Setting<?> st : m.settings) if (st instanceof Setting.Key k) { key = k; break; }
+        if (key != null) {
+            int was = key.code();
+            key.set(InputConstants.KEY_B);
+            capturing = key;
+            keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+            if (key.code() != 0) bad.add("Esc while choosing a key did not set it to None");
+            if (minecraft.gui.screen() != this) bad.add("Esc while choosing a key closed the menu");
+            key.set(was);
+        }
+        // 3. typing into the search box
+        search.focus(true);
+        for (char c : "fps".toCharArray()) charTyped(new CharacterEvent(c));
+        if (!"fps".equals(search.value)) bad.add("typing into search gave '" + search.value + "'");
+        search.value = "";
+        search.focus(false);
+        return bad;
+    }
+    @Override public Screen parentScreen() { return parent; }
 
     /** True while the user is typing or binding a key (the menu key must not close the menu). */
     public boolean isTyping() { return search.focused || editText.focused || capturing != null || (picker != null && picker.typing()); }
@@ -90,10 +138,10 @@ public class ModMenuScreen extends Screen {
         Anim.frame();
         mouseX = mx; mouseY = my;
         // sliders follow the mouse while the button is held (works even if drag events are not delivered)
-        if (drag != null) {
-            if (minecraft.mouseHandler.isLeftPressed()) drag.fn.at(mx, my); else drag = null;
-        }
-        if (picker != null && minecraft.mouseHandler.isLeftPressed()) picker.mouseDragged(mx, my);
+        // (vanilla's MouseHandler.isLeftPressed() stays false when a screen handles the click,
+        // so the button state is tracked here instead)
+        if (drag != null && leftDown) drag.fn.at(mx, my);
+        if (picker != null && leftDown) picker.mouseDragged(mx, my);
         hits.clear();
         layout();
         scroll = Ui.approach(scroll, scrollTarget, 18f);
@@ -128,9 +176,9 @@ public class ModMenuScreen extends Screen {
         hit(x, y, tw, barH, b -> { open = null; category = null; resetScroll(); });
         float bx = x + tw + 4;
         bx = iconButton(g, bx, y, "settings", "Client settings", () -> { open = Modules.clientSettings(); resetScroll(); });
-        bx = iconButton(g, bx, y, "hud", "Edit HUD", () -> minecraft.gui.setScreen(new HudEditorScreen(this)));
+        bx = iconButton(g, bx, y, "hud", "Edit HUD", () -> minecraft.gui.setScreen(new HudEditorScreen(Nav.root(this))));
         iconButton(g, bx, y, "waypoints", "Waypoints", () -> {
-            var wp = Modules.get(com.genxworld.client.modules.WorldMods.Waypoints.class);
+            var wp = Modules.get(com.genxworld.client.modules.Waypoints.class);
             if (wp != null) minecraft.gui.setScreen(new WaypointScreen(this, wp));
         });
         // close
@@ -206,7 +254,7 @@ public class ModMenuScreen extends Screen {
             for (var hm : Modules.hud()) hm.resetPosition();
             GenXClient.markDirty();
         });
-        if (!rh && confirmReset && mouseX >= 0 && !hovered(rx - 2, sy - 2, rw + 4, chipH + 4) && minecraft.mouseHandler.isLeftPressed()) confirmReset = false;
+        if (!rh && confirmReset && mouseX >= 0 && !hovered(rx - 2, sy - 2, rw + 4, chipH + 4) && leftDown) confirmReset = false;
 
         float top = Math.max(cy, sy) + chipH + 9, left = x + 9, areaW = w - 18 - 6, areaH = h - (top - y) - 9;
         viewH = areaH;
@@ -264,7 +312,7 @@ public class ModMenuScreen extends Screen {
         String st = on ? "Enabled" : "Disabled";
         Ui.centered(g, st, sx + sw / 2, by + (bh - Ui.lineH(9)) / 2 + 1, 9, on ? Theme.ACCENT_TEXT : Theme.FG2, false);
         hit(x, y, w, h, b -> {
-            if (b == 1 && m.hasSettings()) { open = m; resetScroll(); return; }
+            if (b == Input.RIGHT && m.hasSettings()) { open = m; resetScroll(); return; }
             m.toggle();
         });
         if (m.hasSettings()) hit(gx, by, bh, bh, b -> { open = m; resetScroll(); });
@@ -413,7 +461,7 @@ public class ModMenuScreen extends Screen {
                 chevronDown(g, x + w - 11, cy - 1, Theme.FG2);
                 final float dx = x, dy = cy + h / 2 + 2;
                 hit(x, cy - h / 2, w, h, k -> {
-                    if (k == 1) { c.cycle(1); return; }
+                    if (k == Input.RIGHT) { c.cycle(1); return; }
                     dropdown = new Dropdown(c, dx, dy, w);
                 });
             }
@@ -560,8 +608,9 @@ public class ModMenuScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
         double mx = e.x(), my = e.y();
         int button = e.button();
-        if (capturing != null) {   // left click cancels, any other mouse button is bound
-            if (button >= 1) capturing.set(Input.mouseCode(button));
+        if (button == Input.LEFT) leftDown = true;
+        if (capturing != null) {   // left click cancels, any other mouse button (right, middle, side buttons) is bound
+            if (button != Input.LEFT) capturing.set(Input.mouseCode(button));
             capturing = null;
             return true;
         }
@@ -577,7 +626,7 @@ public class ModMenuScreen extends Screen {
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit h = hits.get(i);
             if (!h.contains(mx, my)) continue;
-            if (h.drag != null) { if (button != 0) return true; drag = new Drag(h.dragOwner, h.drag); h.drag.at(mx, my); return true; }
+            if (h.drag != null) { if (button != Input.LEFT) return true; drag = new Drag(h.dragOwner, h.drag); h.drag.at(mx, my); return true; }
             if (h.click == null) continue;
             if (wasFocused) { search.focus(false); editText.focus(false); }
             h.click.at(button);
@@ -596,6 +645,7 @@ public class ModMenuScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent e) {
+        if (e.button() == Input.LEFT) leftDown = false;
         if (picker != null) picker.mouseReleased();
         drag = null;
         return super.mouseReleased(e);
@@ -614,7 +664,7 @@ public class ModMenuScreen extends Screen {
     public boolean keyPressed(KeyEvent e) {
         int key = e.input();
         if (capturing != null) {
-            if (e.isEscape()) capturing = null;
+            if (e.isEscape()) { capturing.set(0); capturing = null; }   // Esc clears the bind (None)
             else if (key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE) { capturing.set(0); capturing = null; }
             else { capturing.set(InputConstants.getKey(e).getValue()); capturing = null; }
             return true;
@@ -627,7 +677,7 @@ public class ModMenuScreen extends Screen {
         if (search.keyPressed(e)) return true;
         if (editText.keyPressed(e)) { if (!editText.focused) editingText = null; return true; }
         if (e.isEscape()) {
-            if (open != null) { open = null; resetScroll(); return true; }
+            if (open != null && !direct) { open = null; resetScroll(); return true; }
             onClose();
             return true;
         }

@@ -53,8 +53,10 @@ public final class UtilityMods {
                 List<GuiMessage> all = ((ChatComponentAccessor) chat).genx$allMessages();
                 if (plain.equals(c.lastPlain) && !all.isEmpty()) {
                     c.repeat++;
-                    all.removeFirst();
-                    ((ChatComponentAccessor) chat).genx$refreshTrimmedMessages();
+                    // drop only the previous copy's lines; re-wrapping the whole chat history
+                    // (refreshTrimmedMessages) is slow with a long history and caused a hitch
+                    GuiMessage old = all.removeFirst();
+                    ((ChatComponentAccessor) chat).genx$trimmedMessages().removeIf(l -> l.parent() == old);
                     out = msg.copy().append(Component.literal(" (x" + c.repeat + ")").withStyle(ChatFormatting.GRAY));
                 } else {
                     c.repeat = 1;

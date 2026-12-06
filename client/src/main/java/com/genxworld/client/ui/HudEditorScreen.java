@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
  * Edit HUD: drag elements to move them, scroll over one to resize it, right-click to open
  * its options. Elements snap to the screen edges, the centre lines and each other.
  */
-public class HudEditorScreen extends Screen {
+public class HudEditorScreen extends Screen implements Nav.GenXScreen {
     private static final int SNAP = 4;
     private final Screen parent;
     private HudModule selected, dragging;
@@ -29,6 +29,7 @@ public class HudEditorScreen extends Screen {
     }
 
     @Override public boolean isPauseScreen() { return false; }
+    @Override public Screen parentScreen() { return parent; }
     @Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float d) {}
     @Override public void onClose() { ConfigStore.save(); minecraft.gui.setScreen(parent); }
 
@@ -103,21 +104,40 @@ public class HudEditorScreen extends Screen {
         return found;
     }
 
+    /** CI self-test: left-click and drag a HUD element; it must move and the editor must stay open. */
+    java.util.List<String> selfTest() {
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        HudModule m = null;
+        for (HudModule o : Modules.hud()) if (o.isEnabled() && o.drawnW > 0) { m = o; break; }
+        if (m == null) { bad.add("no visible HUD element to test"); return bad; }
+        var left = new net.minecraft.client.input.MouseButtonInfo(com.genxworld.client.util.Input.LEFT, 0);
+        int sx = m.screenX(width) + 2, sy = m.screenY(height) + 2;
+        int tx = width / 2, ty = height / 2;
+        mouseClicked(new MouseButtonEvent(sx, sy, left), false);
+        if (minecraft.gui.screen() != this) bad.add("left click on '" + m.name + "' left the HUD editor");
+        mouseDragged(new MouseButtonEvent(tx, ty, left), tx - sx, ty - sy);
+        mouseReleased(new MouseButtonEvent(tx, ty, left));
+        int nx = m.screenX(width);
+        if (Math.abs(nx - (tx - 2)) > 12) bad.add("dragging '" + m.name + "' did not move it (x=" + nx + ", wanted ~" + (tx - 2) + ")");
+        m.resetPosition();
+        return bad;
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
         double x = e.x(), y = e.y();
         float bw = 254, bx = (width - bw) / 2f, by = 8;
         if (Ui.inside(x, y, bx, by, bw, 26)) {
             if (Ui.inside(x, y, bx + 4, by + 4, 70, 18)) onClose();
-            else if (Ui.inside(x, y, bx + 78, by + 4, 82, 18)) { ConfigStore.save(); minecraft.gui.setScreen(new ModMenuScreen(parent)); }
+            else if (Ui.inside(x, y, bx + 78, by + 4, 82, 18)) { ConfigStore.save(); minecraft.gui.setScreen(new ModMenuScreen(Nav.root(this))); }
             else if (Ui.inside(x, y, bx + 164, by + 4, 86, 18)) { for (HudModule m : Modules.hud()) m.resetPosition(); GenXClient.markDirty(); }
             return true;
         }
         HudModule m = at(x, y);
         if (m == null) { selected = null; return true; }
-        if (e.button() == 1) {
+        if (e.button() == com.genxworld.client.util.Input.RIGHT) {
             ConfigStore.save();
-            minecraft.gui.setScreen(new ModMenuScreen(this).openSettings(m));
+            minecraft.gui.setScreen(new ModMenuScreen(this).openSettingsDirect(m));
             return true;
         }
         selected = dragging = m;

@@ -8,6 +8,7 @@ import com.genxworld.client.modules.CameraMods;
 import com.genxworld.client.modules.InfoHud;
 import com.genxworld.client.modules.MotionBlur;
 import com.genxworld.client.modules.WorldMods;
+import com.genxworld.client.modules.Waypoints;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
@@ -45,6 +46,15 @@ public final class Audit {
         try { mc.getConnection().sendCommand(c); } catch (Throwable t) { GenXClient.LOG.warn("GENX-AUDIT command failed {}: {}", c, t.toString()); }
     }
 
+    private static void selfTest(String name, Minecraft mc, java.util.function.Function<Screen, java.util.List<String>> f) {
+        step(name, () -> {
+            java.util.List<String> bad = f.apply(mc.gui.screen());
+            if (bad == null) throw new IllegalStateException("wrong screen: " + mc.gui.screen());
+            for (String b : bad) GenXClient.LOG.error("GENX-AUDIT problem: {}", b);
+            if (!bad.isEmpty()) throw new IllegalStateException(bad.size() + " problem(s)");
+        });
+    }
+
     public static void tick(Minecraft mc) {
         if (!ENABLED) return;
         totalTicks++;
@@ -75,6 +85,7 @@ public final class Audit {
             case 60 -> step("mod menu", () -> mc.gui.setScreen(new ModMenuScreen(title)));
             case 100 -> shot(mc, "mod-menu");
             case 110 -> step("settings page", () -> mc.gui.setScreen(new ModMenuScreen(title).openSettings(Modules.get(InfoHud.Coordinates.class))));
+            case 140 -> selfTest("settings page interactions", mc, s -> s instanceof ModMenuScreen mm ? mm.selfTest() : null);
             case 150 -> shot(mc, "mod-settings");
             case 160 -> step("client settings", () -> mc.gui.setScreen(new ModMenuScreen(title).openSettings(Modules.clientSettings())));
             case 190 -> shot(mc, "client-settings");
@@ -146,7 +157,7 @@ public final class Audit {
                 cmd(mc, "effect give @s hunger 20 50");
                 mc.gui.hud.getChat().addClientSystemMessage(net.minecraft.network.chat.Component.literal("GenX self-test chat line"));
                 mc.gui.hud.getChat().addClientSystemMessage(net.minecraft.network.chat.Component.literal("GenX self-test chat line"));
-                WorldMods.Waypoints wp = Modules.get(WorldMods.Waypoints.class);
+                Waypoints wp = Modules.get(Waypoints.class);
                 var w = wp.addHere("Base");
                 if (w != null) { w.x += 12; w.z += 6; }
             });
@@ -155,8 +166,32 @@ public final class Audit {
             case 180 -> step("motion blur", () -> Modules.get(MotionBlur.class).setEnabled(true));
             case 220 -> shot(mc, "ingame-motionblur");
             case 230 -> step("mod menu in game", () -> mc.gui.setScreen(new ModMenuScreen(null)));
-            case 270 -> shot(mc, "ingame-menu");
-            case 280 -> step("waypoints screen", () -> mc.gui.setScreen(new WaypointScreen(null, Modules.get(WorldMods.Waypoints.class))));
+            case 260 -> step("open settings in game", () -> mc.gui.setScreen(new ModMenuScreen(null).openSettings(Modules.get(InfoHud.Coordinates.class))));
+            case 266 -> selfTest("in-game settings interactions", mc, s -> s instanceof ModMenuScreen mm ? mm.selfTest() : null);
+            case 268 -> step("Esc from settings goes to grid, then closes", () -> {
+                Screen s = mc.gui.screen();
+                var esc = new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0);
+                s.keyPressed(esc);
+                if (mc.gui.screen() != s) throw new IllegalStateException("first Esc should only leave the settings page");
+                s.keyPressed(esc);
+                if (mc.gui.screen() != null) throw new IllegalStateException("second Esc should close the menu, screen is " + mc.gui.screen());
+            });
+            case 269 -> step("hud editor in game", () -> mc.gui.setScreen(new HudEditorScreen(null)));
+            case 275 -> selfTest("hud editor interactions", mc, s -> s instanceof HudEditorScreen he ? he.selfTest() : null);
+            case 276 -> shot(mc, "ingame-hud-editor");
+            case 277 -> step("every setting of every mod", () -> {
+                int n = 0;
+                for (Module m : Modules.all()) for (var st : m.settings) {
+                    try {
+                        if (st instanceof com.genxworld.client.module.Setting.Choice c) for (int i = 0; i < c.options.length; i++) c.set(i);
+                        else if (st instanceof com.genxworld.client.module.Setting.Bool b) { b.set(!b.get()); b.set(!b.get()); }
+                        else if (st instanceof com.genxworld.client.module.Setting.Num nm) { nm.setFraction(1); nm.setFraction(0); }
+                        st.reset(); n++;
+                    } catch (Throwable t) { throw new IllegalStateException(m.name + " / " + st.name, t); }
+                }
+                GenXClient.LOG.info("GENX-AUDIT cycled {} settings", n);
+            });
+            case 280 -> step("waypoints screen", () -> mc.gui.setScreen(new WaypointScreen(null, Modules.get(Waypoints.class))));
             case 310 -> shot(mc, "waypoints");
             case 320 -> step("inventory", () -> mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
             case 350 -> shot(mc, "inventory");

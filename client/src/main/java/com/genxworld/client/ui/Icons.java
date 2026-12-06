@@ -54,6 +54,8 @@ public final class Icons {
         ITEMS.put("genx_optimizer", Items.REDSTONE);
     }
 
+    private static boolean logged;
+
     /** The picture in the middle of a mod card. */
     public static void module(GuiGraphicsExtractor g, Module m, float cx, float cy, boolean on) {
         Item it = ITEMS.get(m.id);
@@ -66,7 +68,7 @@ public final class Icons {
                 g.fakeItem(new ItemStack(it), 0, 0);
                 return;
             } catch (Throwable t) {
-                // fall back to the short text label below
+                if (!logged) { logged = true; com.genxworld.client.GenXClient.LOG.warn("Mod menu item picture failed", t); }
             } finally {
                 pose.popMatrix();
             }

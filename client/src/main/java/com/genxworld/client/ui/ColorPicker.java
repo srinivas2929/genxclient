@@ -39,6 +39,8 @@ final class ColorPicker {
 
     boolean typing() { return hex.focused; }
 
+    void close() { hex.focus(false); }
+
     private float sqX() { return x + 8; }
     private float sqY() { return y + 8; }
     private static final float SQ_W = 136, SQ_H = 76;
@@ -85,7 +87,7 @@ final class ColorPicker {
         Ui.round(g, sx + 76, ry, 24, 16, 4, setting.argb());
         boolean rb = setting.chroma();
         float rx = sx + 106, rw = SQ_W + 6 + hw - 106;
-        Ui.hairline(g, rx, ry, rw, 16, 5, rb ? Theme.ACCENT : Theme.LINE_STRONG, rb ? 0xFF1A2A14 : Theme.BG2);
+        Ui.hairline(g, rx, ry, rw, 16, 5, rb ? Theme.ACCENT : Theme.LINE_STRONG, rb ? Theme.ACCENT_SOFT : Theme.BG2);
         Ui.centered(g, "Rainbow", rx + rw / 2, ry + (16 - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, rb ? Theme.ACCENT : Theme.FG2, false);
 
         // presets

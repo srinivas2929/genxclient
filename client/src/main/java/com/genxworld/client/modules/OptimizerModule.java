@@ -21,7 +21,7 @@ public final class OptimizerModule extends Module {
         .help("Lowers the frame rate while you are in another window, so your PC stays cool. 0 = no limit."));
 
     public OptimizerModule() {
-        super("genx_optimizer", "GenX Optimizer", Category.PERFORMANCE, "OPT",
+        super("genx_optimizer", "Optimizer", Category.PERFORMANCE, "OPT",
             "Makes the game smoother: skips far-away mobs and items, limits particle storms and lowers FPS in the background.", true);
     }
 

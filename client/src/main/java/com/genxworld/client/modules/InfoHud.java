@@ -117,7 +117,7 @@ public final class InfoHud {
         final Setting.Bool nether = add(new Setting.Bool("Other dimension", false).help("Shows the matching Nether position in the Overworld, and the Overworld position in the Nether."));
         final Setting.Bool chunk = add(new Setting.Bool("Chunk", false).help("Shows which chunk you are in and where inside it."));
         final Setting.Bool decimals = add(new Setting.Bool("Exact position", false).help("Shows positions with one decimal place."));
-        final Setting.Color labelColor = add(new Setting.Color("Label colour", 0xFF7BD64F, false).help("Colour of X, Y, Z and the other labels."));
+        final Setting.Color labelColor = add(new Setting.Color("Label colour", 0xFFAAAAAA, false).help("Colour of X, Y, Z and the other labels."));
         public Coordinates() { super("coordinates", "Coordinates", Category.HUD, "XYZ",
             "Shows where you are: X, Y and Z, plus direction, biome and more if you want.", true, 0.0, 0.22); }
 

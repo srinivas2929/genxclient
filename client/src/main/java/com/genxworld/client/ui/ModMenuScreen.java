@@ -27,7 +27,7 @@ import java.util.Map;
  * areas ({@link Hit}) which mouse events then use.
  */
 public class ModMenuScreen extends Screen {
-    private static final float SIDEBAR = 128, PAD = 12;
+    private static final float PAD = 12;
 
     private final Screen parent;
     private Category category;          // null = all mods
@@ -52,7 +52,7 @@ public class ModMenuScreen extends Screen {
     private boolean clipped;
 
     public ModMenuScreen(Screen parent) {
-        super(Component.literal("GenX Client"));
+        super(Component.literal("Mods"));
         this.parent = parent;
         search.onChange = s -> { scrollTarget = 0; };
         search.maxLength = 40;
@@ -66,18 +66,22 @@ public class ModMenuScreen extends Screen {
 
     @Override public boolean isPauseScreen() { return false; }
     @Override public boolean shouldCloseOnEsc() { return false; }
-    @Override public void onClose() { ConfigStore.save(); minecraft.gui.setScreen(parent); }
+    @Override public void onClose() { blurFields(); ConfigStore.save(); minecraft.gui.setScreen(parent); }
+    @Override public void removed() { blurFields(); super.removed(); }
 
     // ================================================================== layout
 
     private float px, py, pw, ph;
-    private float sideItemH = 18;
+
+    private float topY, barH = 22;
 
     private void layout() {
-        pw = Math.min(width - 24, 620);
-        ph = Math.min(height - 24, 372);
+        pw = Math.min(width - 20, 640);
+        float total = Math.min(height - 16, 420);
+        topY = (height - total) / 2f;
         px = (width - pw) / 2f;
-        py = (height - ph) / 2f;
+        py = topY + barH + 6;
+        ph = total - barH - 6;
     }
 
     @Override
@@ -85,74 +89,73 @@ public class ModMenuScreen extends Screen {
         super.extractRenderState(g, mx, my, delta);
         Anim.frame();
         mouseX = mx; mouseY = my;
+        // sliders follow the mouse while the button is held (works even if drag events are not delivered)
+        if (drag != null) {
+            if (minecraft.mouseHandler.isLeftPressed()) drag.fn.at(mx, my); else drag = null;
+        }
+        if (picker != null && minecraft.mouseHandler.isLeftPressed()) picker.mouseDragged(mx, my);
         hits.clear();
         layout();
-        pageAnim = Ui.approach(pageAnim, 1f, 14f);
         scroll = Ui.approach(scroll, scrollTarget, 18f);
 
-        Ui.rect(g, 0, 0, width, height, 0x66000000);
-        Ui.shadow(g, px, py, pw, ph, 10, 14, 160);
-        Ui.hairline(g, px, py, pw, ph, 10, 0x1FFFFFFF, Theme.BG);
-
-        drawSidebar(g);
-        float cx = px + SIDEBAR + 1, cw = pw - SIDEBAR - 1;
-        if (open != null) drawSettingsPage(g, cx, py, cw, ph, open);
-        else drawGrid(g, cx, py, cw, ph);
+        drawTopBar(g);
+        Ui.rect(g, px, py, pw, ph, Theme.BG);
+        frame(g, px, py, pw, ph, Theme.LINE_STRONG);
+        if (open != null) drawSettingsPage(g, px, py, pw, ph, open);
+        else drawGrid(g, px, py, pw, ph);
 
         if (dropdown != null || picker != null) g.nextStratum();
         if (dropdown != null) dropdown.render(g);
         if (picker != null) picker.render(g, mx, my);
     }
 
-    // ================================================================== sidebar
-
-    private void drawSidebar(GuiGraphicsExtractor g) {
-        float x = px, y = py, w = SIDEBAR;
-        Ui.round(g, x, y, w, ph, 10, Theme.BG2);
-        Ui.rect(g, x + w - 10, y, 10, ph, Theme.BG2);
-        Ui.rect(g, x + w, y, 1f / Ui.scale(), ph, Theme.LINE);
-
-        // brand
-        Ui.round(g, x + PAD, y + 14, 18, 18, 5, Theme.ACCENT);
-        Ui.centered(g, "G", x + PAD + 9, y + 14 + (18 - Ui.lineH(10)) / 2, 10, Theme.ACCENT_TEXT, true);
-        Ui.bold(g, "GenX Client", x + PAD + 24, y + 13, 9.5f, Theme.FG);
-        Ui.text(g, Modules.visible().size() + " built-in mods", x + PAD + 24, y + 24, Ui.SMALL, Theme.FG3);
-
-        // categories: shrink the rows if the window is short so they never run under the buttons
-        float listTop = y + 44, listBottom = py + ph - PAD - 18 - 22 - 6;
-        int n = 1;
-        for (Category c : Category.values()) for (Module m : Modules.visible()) if (m.category == c) { n++; break; }
-        boolean compact = (listBottom - listTop) < 11 + n * 20;
-        float iy = listTop;
-        if (!compact) { Ui.text(g, "MODS", x + PAD, iy + 2, 6.5f, Theme.FG3); iy += 13; }
-        sideItemH = Math.max(12, Math.min(18, (listBottom - iy) / n - 2));
-        iy = sideItem(g, x, iy, w, "All mods", null, Modules.visible().size());
-        for (Category c : Category.values()) {
-            int cnt = 0;
-            for (Module m : Modules.visible()) if (m.category == c) cnt++;
-            if (cnt > 0) iy = sideItem(g, x, iy, w, c.label, c, cnt);
-        }
-
-        // bottom buttons
-        float by = py + ph - PAD - 18;
-        button(g, x + PAD, by, w - 2 * PAD, 18, "Client settings", false, () -> { open = Modules.clientSettings(); resetScroll(); });
-        by -= 22;
-        button(g, x + PAD, by, w - 2 * PAD, 18, "Edit HUD", true, () -> minecraft.gui.setScreen(new HudEditorScreen(this)));
+    static void frame(GuiGraphicsExtractor g, float x, float y, float w, float h, int c) {
+        Ui.rect(g, x, y, w, 1, c); Ui.rect(g, x, y + h - 1, w, 1, c);
+        Ui.rect(g, x, y, 1, h, c); Ui.rect(g, x + w - 1, y, 1, h, c);
     }
 
-    private float sideItem(GuiGraphicsExtractor g, float x, float y, float w, String label, Category c, int count) {
-        boolean active = open == null && category == c;
-        float ix = x + 6, iw = w - 12, ih = sideItemH;
-        boolean hover = hovered(ix, y, iw, ih);
-        float h = anim("side" + label, hover || active ? 1 : 0);
-        if (active) Ui.round(g, ix, y, iw, ih, 5, Theme.ACCENT_SOFT);
-        else if (h > 0.01f) Ui.round(g, ix, y, iw, ih, 5, Theme.alpha(Theme.ELEV, h));
-        if (active) Ui.round(g, ix, y + 4, 2.5f, ih - 8, 1.25f, Theme.ACCENT);
-        Ui.text(g, label, ix + 9, y + (ih - Ui.lineH(Ui.BODY)) / 2, Ui.BODY, active ? Theme.FG : Theme.mix(Theme.FG2, Theme.FG, h));
-        String n = String.valueOf(count);
-        Ui.text(g, n, ix + iw - 7 - Ui.width(n, Ui.SMALL), y + (ih - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, active ? Theme.ACCENT : Theme.FG3);
-        hit(ix, y, iw, ih, b -> { category = c; open = null; resetScroll(); });
-        return y + ih + 2;
+    // ================================================================== top bar
+
+    private void drawTopBar(GuiGraphicsExtractor g) {
+        float x = px, y = topY;
+        // "MOD MENU" tab
+        String label = "MOD MENU";
+        float tw = Ui.width(label, 9) + 26;
+        boolean th = hovered(x, y, tw, barH);
+        Ui.rect(g, x, y, tw, barH, th ? Theme.ACCENT_STRONG : Theme.ACCENT);
+        Icons.grid(g, x + 7, y + 7, Theme.ACCENT_TEXT);
+        Ui.text(g, label, x + 18, y + (barH - Ui.lineH(9)) / 2 + 1, 9, Theme.ACCENT_TEXT);
+        hit(x, y, tw, barH, b -> { open = null; category = null; resetScroll(); });
+        float bx = x + tw + 4;
+        bx = iconButton(g, bx, y, "settings", "Client settings", () -> { open = Modules.clientSettings(); resetScroll(); });
+        bx = iconButton(g, bx, y, "hud", "Edit HUD", () -> minecraft.gui.setScreen(new HudEditorScreen(this)));
+        iconButton(g, bx, y, "waypoints", "Waypoints", () -> {
+            var wp = Modules.get(com.genxworld.client.modules.WorldMods.Waypoints.class);
+            if (wp != null) minecraft.gui.setScreen(new WaypointScreen(this, wp));
+        });
+        // close
+        float cx = px + pw - barH;
+        boolean ch = hovered(cx, y, barH, barH);
+        Ui.rect(g, cx, y, barH, barH, ch ? Theme.HOVER : Theme.CARD);
+        frame(g, cx, y, barH, barH, Theme.LINE_STRONG);
+        Icons.cross(g, cx + barH / 2f, y + barH / 2f, ch ? Theme.FG : Theme.FG2);
+        hit(cx, y, barH, barH, b -> onClose());
+    }
+
+    private float iconButton(GuiGraphicsExtractor g, float x, float y, String icon, String tip, Runnable r) {
+        float w = barH;
+        boolean h = hovered(x, y, w, barH);
+        Ui.rect(g, x, y, w, barH, h ? Theme.HOVER : Theme.CARD);
+        frame(g, x, y, w, barH, Theme.LINE_STRONG);
+        int c = h ? Theme.FG : Theme.FG2;
+        switch (icon) {
+            case "settings" -> Icons.gear(g, x + w / 2f, y + barH / 2f, c);
+            case "hud" -> Icons.layout(g, x + 6, y + 6, c);
+            default -> Icons.pin(g, x + w / 2f, y + barH / 2f, c);
+        }
+        if (h) g.setTooltipForNextFrame(font, Component.literal(tip), mouseX, mouseY);
+        hit(x, y, w, barH, b -> r.run());
+        return x + w + 4;
     }
 
     // ================================================================== grid of mods
@@ -162,92 +165,108 @@ public class ModMenuScreen extends Screen {
         List<Module> out = new ArrayList<>();
         for (Module m : Modules.visible()) {
             if (category != null && m.category != category) continue;
-            if (enabledOnly && !m.isEnabled()) continue;
             if (!q.isEmpty() && !(m.name.toLowerCase(Locale.ROOT).contains(q) || m.description.toLowerCase(Locale.ROOT).contains(q))) continue;
             out.add(m);
         }
         return out;
     }
 
+    private boolean confirmReset;
+
     private void drawGrid(GuiGraphicsExtractor g, float x, float y, float w, float h) {
-        float hx = x + PAD + 4;
-        String title = category == null ? "All mods" : category.label;
-        String sub = category == null ? "Click a card to turn a mod on or off. Use Options to change how it works." : category.blurb;
-        Ui.bold(g, title, hx, y + 12, Ui.BIG, Theme.FG);
-        float subW = Math.max(80, w - 2 * PAD - Math.min(150, w * 0.32f) - Ui.width("On only", Ui.SMALL) - 30);
-        List<String> subLines = Ui.wrap(sub, Ui.SMALL, subW);
-        for (int i = 0; i < Math.min(2, subLines.size()); i++) Ui.text(g, subLines.get(i), hx, y + 30 + i * Ui.lineH(Ui.SMALL), Ui.SMALL, Theme.FG3);
+        float cy = y + 9, cx = x + 9, chipH = 16;
+        // category chips
+        cx = chip(g, cx, cy, chipH, "All", category == null, () -> { category = null; resetScroll(); });
+        for (Category c : Category.values()) {
+            boolean any = false;
+            for (Module m : Modules.visible()) if (m.category == c) { any = true; break; }
+            if (!any) continue;
+            final Category cat = c;
+            cx = chip(g, cx, cy, chipH, c.label, category == c, () -> { category = cat; resetScroll(); });
+        }
+        // search + reset on the right (wrap below the chips if there is no room)
+        float sw = Math.min(130, w * 0.3f);
+        float sx = x + w - 9 - sw, sy = cy;
+        String resetLabel = confirmReset ? "Sure?" : "Reset";
+        float rw = Ui.width(resetLabel, 9) + 12;
+        if (sx - rw - 4 < cx) { sy = cy + chipH + 5; }
+        search.render(g, sx, sy, sw, chipH, hovered(sx, sy, sw, chipH));
+        hit(sx, sy, sw, chipH, b -> { blurFields(); search.focus(true); });
+        float rx = sx - rw - 4;
+        boolean rh = hovered(rx, sy, rw, chipH);
+        Ui.rect(g, rx, sy, rw, chipH, confirmReset ? 0xFF5A2020 : rh ? Theme.HOVER : Theme.CARD);
+        frame(g, rx, sy, rw, chipH, Theme.LINE_STRONG);
+        Ui.text(g, resetLabel, rx + 6, sy + (chipH - Ui.lineH(9)) / 2 + 1, 9, Theme.FG);
+        hit(rx, sy, rw, chipH, b -> {
+            if (!confirmReset) { confirmReset = true; return; }
+            confirmReset = false;
+            for (Module m : Modules.visible()) { m.resetSettings(); m.setEnabled(m.defaultOn()); }
+            for (var hm : Modules.hud()) hm.resetPosition();
+            GenXClient.markDirty();
+        });
+        if (!rh && confirmReset && mouseX >= 0 && !hovered(rx - 2, sy - 2, rw + 4, chipH + 4) && minecraft.mouseHandler.isLeftPressed()) confirmReset = false;
 
-        float sw = Math.min(150, w * 0.32f), sx = x + w - PAD - 4 - sw, sy = y + 14;
-        search.render(g, sx, sy, sw, 18, hovered(sx, sy, sw, 18));
-        hit(sx, sy, sw, 18, b -> { blurFields(); search.focus(true); });
-        // "On only" chip
-        float cw = Ui.width("On only", Ui.SMALL) + 14, cx = sx - cw - 6;
-        boolean ch = hovered(cx, sy, cw, 18);
-        Ui.hairline(g, cx, sy, cw, 18, 9, enabledOnly ? Theme.ACCENT : ch ? 0x38FFFFFF : Theme.LINE_STRONG, enabledOnly ? 0xFF1A2A14 : Theme.BG2);
-        Ui.text(g, "On only", cx + 7, sy + (18 - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, enabledOnly ? Theme.ACCENT : Theme.FG2);
-        hit(cx, sy, cw, 18, b -> { enabledOnly = !enabledOnly; resetScroll(); });
-
-        float top = y + 34 + Math.min(2, subLines.size()) * Ui.lineH(Ui.SMALL) + 4, left = x + PAD, areaW = w - 2 * PAD, areaH = h - (top - y) - PAD;
+        float top = Math.max(cy, sy) + chipH + 9, left = x + 9, areaW = w - 18 - 6, areaH = h - (top - y) - 9;
         viewH = areaH;
         List<Module> mods = filtered();
-        float gap = 7, minW = 148;
+        float gap = 6, minW = 104;
         int cols = Math.max(1, (int) ((areaW + gap) / (minW + gap)));
-        float cardW = (areaW - gap * (cols - 1)) / cols, cardH = 62;
+        float cardW = (areaW - gap * (cols - 1)) / cols, cardH = Math.min(cardW * 0.72f, 96);
+        cardH = Math.max(cardH, 74);
         int rows = (mods.size() + cols - 1) / cols;
         contentH = rows * (cardH + gap) - gap;
         clampScroll();
-        clip(g, left - 2, top - 2, areaW + 4, areaH + 4);
-        float a = Anim.easeOut(pageAnim);
+        clip(g, left, top, areaW + 6, areaH);
         for (int i = 0; i < mods.size(); i++) {
             int r = i / cols, c = i % cols;
-            float cx2 = left + c * (cardW + gap), cy2 = top + r * (cardH + gap) - scroll + (1 - a) * 8;
-            if (cy2 + cardH < top - 4 || cy2 > top + areaH + 4) continue;
-            card(g, mods.get(i), cx2, cy2, cardW, cardH);
+            float x2 = left + c * (cardW + gap), y2 = top + r * (cardH + gap) - scroll;
+            if (y2 + cardH < top - 2 || y2 > top + areaH + 2) continue;
+            card(g, mods.get(i), x2, y2, cardW, cardH);
         }
-        if (mods.isEmpty()) Ui.centered(g, "No mods match your search.", left + areaW / 2, top + 30, Ui.BODY, Theme.FG3, false);
+        if (mods.isEmpty()) Ui.centered(g, "No mods match your search.", left + areaW / 2, top + 20, 9, Theme.FG3, false);
         unclip(g);
         scrollbar(g, left + areaW + 3, top, areaH);
+    }
+
+    private float chip(GuiGraphicsExtractor g, float x, float y, float h, String label, boolean active, Runnable r) {
+        float w = Ui.width(label, 9) + 14;
+        boolean hv = hovered(x, y, w, h);
+        Ui.rect(g, x, y, w, h, active ? Theme.ACCENT : hv ? Theme.HOVER : Theme.CARD);
+        if (!active) frame(g, x, y, w, h, Theme.LINE_STRONG);
+        Ui.text(g, label, x + 7, y + (h - Ui.lineH(9)) / 2 + 1, 9, active ? Theme.ACCENT_TEXT : hv ? Theme.FG : Theme.FG2);
+        hit(x, y, w, h, b -> r.run());
+        return x + w + 4;
     }
 
     private void card(GuiGraphicsExtractor g, Module m, float x, float y, float w, float h) {
         boolean on = m.isEnabled();
         boolean hover = hovered(x, y, w, h);
-        float ha = anim("card" + m.id, hover ? 1 : 0);
-        float oa = anim("on" + m.id, on ? 1 : 0);
-        int bg = Theme.mix(Theme.CARD, Theme.HOVER, ha);
-        Ui.hairline(g, x, y, w, h, 7, Theme.mix(Theme.LINE, 0x337BD64F, oa), bg);
-
-        // icon tile
-        float is = 22;
-        Ui.round(g, x + 9, y + 9, is, is, 6, Theme.mix(Theme.ELEV, 0x2E7BD64F, oa));
-        Ui.centered(g, m.icon, x + 9 + is / 2, y + 9 + (is - Ui.lineH(8)) / 2, 8, Theme.mix(Theme.FG2, Theme.ACCENT, oa), true);
-
-        float tx = x + 9 + is + 7, tw = w - (tx - x) - 9;
-        Ui.bold(g, Ui.ellipsize(m.name, Ui.BODY, tw, true), tx, y + 9, Ui.BODY, Theme.FG);
-        Ui.text(g, on ? "On" : "Off", tx, y + 20, Ui.SMALL, on ? Theme.ACCENT : Theme.FG3);
-
-        List<String> lines = Ui.wrap(m.description, 6.5f, w - 18);
-        for (int i = 0; i < Math.min(1, lines.size()); i++) {
-            String ln = lines.size() > 1 ? Ui.ellipsize(lines.get(0) + " " + lines.get(1), 6.5f, w - 18, false) : lines.get(0);
-            Ui.text(g, ln, x + 9, y + 35, 6.5f, Theme.FG3);
-        }
-
-        // footer: options + switch
-        float fy = y + h - 17;
+        Ui.rect(g, x, y, w, h, hover ? Theme.CARD_HOVER : Theme.CARD);
+        frame(g, x, y, w, h, on ? Theme.ACCENT_LINE : Theme.LINE_STRONG);
+        Ui.text(g, Ui.ellipsize(m.name, 9, w - 12, false), x + 7, y + 7, 9, Theme.FG);
+        // picture in the middle
+        float iconY = y + 20, iconH = h - 20 - 24;
+        Icons.module(g, m, x + w / 2f, iconY + iconH / 2f, on);
+        // bottom row: settings gear + state button
+        float by = y + h - 22, bh = 16;
+        float gx = x + 6;
         if (m.hasSettings()) {
-            float ow = Ui.width("Options", Ui.SMALL) + 12;
-            boolean oh = hovered(x + 6, fy, ow, 13);
-            if (oh) Ui.round(g, x + 6, fy, ow, 13, 4, Theme.ELEV);
-            Ui.text(g, "Options", x + 12, fy + (13 - Ui.lineH(Ui.SMALL)) / 2, Ui.SMALL, oh ? Theme.FG : Theme.FG2);
+            boolean gh = hovered(gx, by, bh, bh);
+            Ui.rect(g, gx, by, bh, bh, gh ? Theme.HOVER : Theme.ELEV);
+            Icons.gear(g, gx + bh / 2f, by + bh / 2f, gh ? Theme.FG : Theme.FG2);
+            if (gh) g.setTooltipForNextFrame(font, Component.literal("Settings"), mouseX, mouseY);
         }
-        toggle(g, x + w - 9 - 24, fy + 0.5f, 24, 12, oa);
-
+        float sx = gx + bh + 4, sw = x + w - 6 - sx;
+        boolean sh = hovered(sx, by, sw, bh);
+        Ui.rect(g, sx, by, sw, bh, on ? (sh ? Theme.ACCENT_STRONG : Theme.ACCENT) : (sh ? Theme.HOVER : Theme.ELEV));
+        String st = on ? "Enabled" : "Disabled";
+        Ui.centered(g, st, sx + sw / 2, by + (bh - Ui.lineH(9)) / 2 + 1, 9, on ? Theme.ACCENT_TEXT : Theme.FG2, false);
         hit(x, y, w, h, b -> {
             if (b == 1 && m.hasSettings()) { open = m; resetScroll(); return; }
             m.toggle();
         });
-        if (m.hasSettings()) hit(x + 6, fy, Ui.width("Options", Ui.SMALL) + 12, 13, b -> { open = m; resetScroll(); });
+        if (m.hasSettings()) hit(gx, by, bh, bh, b -> { open = m; resetScroll(); });
+        if (hover && !sh) g.setTooltipForNextFrame(font, font.split(Component.literal(m.description), 200), mouseX, mouseY);
     }
 
     // ================================================================== settings page
@@ -263,7 +282,7 @@ public class ModMenuScreen extends Screen {
         hit(hx - 4, y + 10, bw, 14, b -> { open = null; capturing = null; picker = null; dropdown = null; blurFields(); resetScroll(); });
 
         boolean client = m == Modules.clientSettings();
-        Ui.bold(g, m.name, hx, y + 28, Ui.BIG, Theme.FG);
+        Ui.text(g, m.name, hx, y + 28, 9, Theme.FG);
         List<String> desc = Ui.wrap(m.description, Ui.SMALL, w - 2 * PAD - 120);
         float dy = y + 45;
         for (String l : desc) { Ui.text(g, l, hx, dy, Ui.SMALL, Theme.FG3); dy += Ui.lineH(Ui.SMALL); }
@@ -281,7 +300,7 @@ public class ModMenuScreen extends Screen {
         float top = Math.max(dy + 6, y + 62), left = x + PAD, areaW = w - 2 * PAD, areaH = h - (top - y) - PAD;
         viewH = areaH;
         clip(g, left - 2, top - 2, areaW + 4, areaH + 4);
-        float cy = top - scroll + (1 - Anim.easeOut(pageAnim)) * 8;
+        float cy = top - scroll;
         for (Setting<?> s : m.settings) {
             if (!s.visible()) continue;
             if (s instanceof Setting.Header hd) {
@@ -408,7 +427,7 @@ public class ModMenuScreen extends Screen {
             String label = cap ? "Press a key..." : Input.name(k.code());
             float h = 16;
             boolean hv = hovered(x, cy - h / 2, w, h);
-            Ui.hairline(g, x, cy - h / 2, w, h, 5, cap ? Theme.ACCENT : hv ? 0x38FFFFFF : Theme.LINE_STRONG, cap ? 0xFF1A2A14 : Theme.BG2);
+            Ui.hairline(g, x, cy - h / 2, w, h, 5, cap ? Theme.ACCENT : hv ? 0x38FFFFFF : Theme.LINE_STRONG, cap ? Theme.ACCENT_SOFT : Theme.BG2);
             Ui.centered(g, Ui.ellipsize(label, Ui.SMALL, w - 8, false), x + w / 2, cy - Ui.lineH(Ui.SMALL) / 2, Ui.SMALL, cap ? Theme.ACCENT : Theme.FG, false);
             hit(x, cy - h / 2, w, h, b -> { blurFields(); capturing = k; });
         } else if (s instanceof Setting.Text t) {
@@ -443,7 +462,7 @@ public class ModMenuScreen extends Screen {
     private void button(GuiGraphicsExtractor g, float x, float y, float w, float h, String label, boolean primary, Runnable action) {
         boolean hover = hovered(x, y, w, h);
         float a = anim("btn" + label, hover ? 1 : 0);
-        if (primary) Ui.round(g, x, y, w, h, 5, Theme.mix(Theme.ACCENT, 0xFF8CE361, a));
+        if (primary) Ui.round(g, x, y, w, h, 5, Theme.mix(Theme.ACCENT, Theme.ACCENT_STRONG, a));
         else Ui.hairline(g, x, y, w, h, 5, Theme.LINE_STRONG, Theme.mix(Theme.ELEV, Theme.HOVER, a));
         Ui.centered(g, label, x + w / 2, y + (h - Ui.lineH(Ui.BODY)) / 2, Ui.BODY, primary ? Theme.ACCENT_TEXT : Theme.FG, true);
         hit(x, y, w, h, b -> action.run());
@@ -543,7 +562,7 @@ public class ModMenuScreen extends Screen {
         }
         if (picker != null) {
             if (picker.mouseClicked(mx, my)) return true;
-            picker = null; return true;
+            picker.close(); picker = null; return true;
         }
         if (dropdown != null) {
             dropdown.mouseClicked(mx, my);
@@ -597,7 +616,7 @@ public class ModMenuScreen extends Screen {
         }
         if (picker != null) {
             if (picker.keyPressed(e)) return true;
-            if (e.isEscape()) { picker = null; return true; }
+            if (e.isEscape()) { picker.close(); picker = null; return true; }
         }
         if (dropdown != null && e.isEscape()) { dropdown = null; return true; }
         if (search.keyPressed(e)) return true;

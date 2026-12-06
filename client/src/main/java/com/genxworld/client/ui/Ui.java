@@ -21,7 +21,7 @@ public final class Ui {
     private static final Map<Integer, Identifier> CIRCLES = new HashMap<>();
     private static int gs;
 
-    static int scale() { return UiFont.guiScale(); }
+    static int scale() { return Math.max(1, Minecraft.getInstance().getWindow().getGuiScale()); }
 
     // ------------------------------------------------------------------ rectangles
 
@@ -36,26 +36,9 @@ public final class Ui {
         pose.popMatrix();
     }
 
-    /** Rounded rectangle; {@code r} is the corner radius in GUI pixels. */
+    /** Box (square corners, like the rest of Minecraft's UI). The radius is ignored. */
     public static void round(GuiGraphicsExtractor g, float x, float y, float w, float h, float r, int color) {
-        if ((color >>> 24) == 0 || w <= 0 || h <= 0) return;
-        int s = scale();
-        int x0 = Math.round(x * s), y0 = Math.round(y * s), x1 = Math.round((x + w) * s), y1 = Math.round((y + h) * s);
-        int R = Math.min(Math.round(r * s), Math.min((x1 - x0) / 2, (y1 - y0) / 2));
-        var pose = g.pose();
-        pose.pushMatrix();
-        pose.scale(1f / s, 1f / s);
-        if (R <= 0) { g.fill(x0, y0, x1, y1, color); pose.popMatrix(); return; }
-        g.fill(x0 + R, y0, x1 - R, y1, color);
-        g.fill(x0, y0 + R, x0 + R, y1 - R, color);
-        g.fill(x1 - R, y0 + R, x1, y1 - R, color);
-        Identifier c = circle(R);
-        int T = 2 * R;
-        g.blit(RenderPipelines.GUI_TEXTURED, c, x0, y0, 0, 0, R, R, R, R, T, T, color);
-        g.blit(RenderPipelines.GUI_TEXTURED, c, x1 - R, y0, R, 0, R, R, R, R, T, T, color);
-        g.blit(RenderPipelines.GUI_TEXTURED, c, x0, y1 - R, 0, R, R, R, R, R, T, T, color);
-        g.blit(RenderPipelines.GUI_TEXTURED, c, x1 - R, y1 - R, R, R, R, R, R, R, T, T, color);
-        pose.popMatrix();
+        rect(g, x, y, w, h, color);
     }
 
     /** Rounded outline of thickness {@code t} GUI px (drawn as two rounded fills). */
@@ -64,25 +47,19 @@ public final class Ui {
         round(g, x + t, y + t, w - 2 * t, h - 2 * t, Math.max(0, r - t), inner);
     }
 
-    /** A 1-screen-pixel border (hairline) with rounded corners, drawn over an existing fill. */
+    /** Box with a 1-pixel border. */
     public static void hairline(GuiGraphicsExtractor g, float x, float y, float w, float h, float r, int color, int fill) {
-        float px = 1f / scale();
-        round(g, x, y, w, h, r, color);
-        round(g, x + px, y + px, w - 2 * px, h - 2 * px, Math.max(0, r - px), fill);
+        rect(g, x, y, w, h, color);
+        rect(g, x + 1, y + 1, w - 2, h - 2, fill);
     }
 
-    /** Soft drop shadow under a rounded box. */
+    /** Drop shadow (flat, one pixel offset). */
     public static void shadow(GuiGraphicsExtractor g, float x, float y, float w, float h, float r, float spread, int alpha) {
-        int steps = 6;
-        for (int i = steps; i >= 1; i--) {
-            float e = spread * i / steps;
-            int a = Math.round(alpha * (1f - i / (float) (steps + 1)) / steps * 2.2f);
-            round(g, x - e, y - e + spread * 0.35f, w + 2 * e, h + 2 * e, r + e, (Math.min(255, a) << 24));
-        }
+        rect(g, x + 2, y + 2, w, h, (Math.min(255, alpha / 2) << 24));
     }
 
     public static void circleFill(GuiGraphicsExtractor g, float cx, float cy, float radius, int color) {
-        round(g, cx - radius, cy - radius, radius * 2, radius * 2, radius, color);
+        rect(g, cx - radius, cy - radius, radius * 2, radius * 2, color);
     }
 
     /** Horizontal gradient (left colour to right colour), drawn as 1-pixel strips. */
@@ -132,34 +109,32 @@ public final class Ui {
         return id;
     }
 
-    // ------------------------------------------------------------------ text shortcuts
+    // ------------------------------------------------------------------ text (the normal Minecraft font)
 
-    public static final float SMALL = 7f, BODY = 8.5f, TITLE = 11f, BIG = 14f;
+    public static final float SMALL = 9f, BODY = 9f, TITLE = 9f, BIG = 9f;
+
+    private static net.minecraft.client.gui.Font font() { return Minecraft.getInstance().font; }
 
     public static void text(GuiGraphicsExtractor g, String s, float x, float y, float size, int color) {
-        UiFont.draw(g, s, x, y, size, color, UiFont.Weight.MEDIUM);
+        g.text(font(), s, Math.round(x), Math.round(y) + 1, color, false);
     }
 
-    public static void bold(GuiGraphicsExtractor g, String s, float x, float y, float size, int color) {
-        UiFont.draw(g, s, x, y, size, color, UiFont.Weight.SEMIBOLD);
-    }
+    public static void bold(GuiGraphicsExtractor g, String s, float x, float y, float size, int color) { text(g, s, x, y, size, color); }
 
     public static void centered(GuiGraphicsExtractor g, String s, float cx, float y, float size, int color, boolean bold) {
-        UiFont.Weight w = bold ? UiFont.Weight.SEMIBOLD : UiFont.Weight.MEDIUM;
-        UiFont.draw(g, s, cx - UiFont.width(s, size, w) / 2f, y, size, color, w);
+        text(g, s, cx - width(s, size) / 2f, y, size, color);
     }
 
-    public static float width(String s, float size) { return UiFont.width(s, size, UiFont.Weight.MEDIUM); }
-    public static float widthBold(String s, float size) { return UiFont.width(s, size, UiFont.Weight.SEMIBOLD); }
-    public static float lineH(float size) { return UiFont.lineHeight(size); }
+    public static float width(String s, float size) { return font().width(s); }
+    public static float widthBold(String s, float size) { return font().width(s); }
+    public static float lineH(float size) { return 10f; }
 
     /** Cuts {@code s} to fit {@code maxW} GUI pixels, adding "..." if needed. */
     public static String ellipsize(String s, float size, float maxW, boolean bold) {
-        UiFont.Weight w = bold ? UiFont.Weight.SEMIBOLD : UiFont.Weight.MEDIUM;
-        if (UiFont.width(s, size, w) <= maxW) return s;
+        if (width(s, size) <= maxW) return s;
         String dots = "...";
         int n = s.length();
-        while (n > 0 && UiFont.width(s.substring(0, n) + dots, size, w) > maxW) n--;
+        while (n > 0 && width(s.substring(0, n) + dots, size) > maxW) n--;
         return s.substring(0, n).trim() + dots;
     }
 

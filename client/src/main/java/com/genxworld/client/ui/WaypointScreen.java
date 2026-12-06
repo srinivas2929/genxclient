@@ -35,7 +35,8 @@ public class WaypointScreen extends Screen {
     }
 
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void onClose() { mod.save(); minecraft.gui.setScreen(parent); }
+    @Override public void onClose() { focus(null); mod.save(); minecraft.gui.setScreen(parent); }
+    @Override public void removed() { name.focus(false); coords.focus(false); rename.focus(false); super.removed(); }
 
     private void hit(float x, float y, float w, float h, Runnable r) { hits.add(new Object[]{x, y, w, h, r}); }
 
@@ -64,7 +65,7 @@ public class WaypointScreen extends Screen {
         hit(px + 130, ay, pw - 130 - 14 - 64, 18, () -> focus(coords));
         float bx = px + pw - 14 - 58;
         boolean bh = Ui.inside(mx, my, bx, ay, 58, 18);
-        Ui.round(g, bx, ay, 58, 18, 5, bh ? 0xFF8CE361 : Theme.ACCENT);
+        Ui.round(g, bx, ay, 58, 18, 5, bh ? Theme.ACCENT_STRONG : Theme.ACCENT);
         Ui.centered(g, "Add", bx + 29, ay + (18 - Ui.lineH(Ui.BODY)) / 2, Ui.BODY, Theme.ACCENT_TEXT, true);
         hit(bx, ay, 58, 18, this::add);
 

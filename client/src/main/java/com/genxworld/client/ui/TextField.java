@@ -21,14 +21,23 @@ public final class TextField {
 
     public TextField(String placeholder) { this.placeholder = placeholder; }
 
-    public void focus(boolean f) { focused = f; if (f) focusTime = System.currentTimeMillis(); }
+    /** Focusing also switches on the game's text input (SDL only sends typed letters while it is on). */
+    public void focus(boolean f) {
+        if (f == focused) { if (f) focusTime = System.currentTimeMillis(); return; }
+        focused = f;
+        if (f) focusTime = System.currentTimeMillis();
+        try {
+            var tim = Minecraft.getInstance().textInputManager();
+            if (f) tim.startTextInput(this); else tim.stopTextInput(this);
+        } catch (Throwable ignored) {}
+    }
 
     public void set(String v) { value = v == null ? "" : v; }
 
     public void render(GuiGraphicsExtractor g, float x, float y, float w, float h, boolean hover) {
         int border = focused ? Theme.ACCENT : hover ? 0x38FFFFFF : Theme.LINE_STRONG;
         Ui.hairline(g, x, y, w, h, 5, border, Theme.BG2);
-        if (focused) Ui.round(g, x - 1.5f, y - 1.5f, w + 3, h + 3, 6.5f, 0x1A7BD64F);
+        if (focused) Ui.round(g, x - 1.5f, y - 1.5f, w + 3, h + 3, 6.5f, Theme.ACCENT_SOFT);
         if (focused) Ui.hairline(g, x, y, w, h, 5, border, Theme.BG2);
         float size = Ui.BODY, ty = y + (h - Ui.lineH(size)) / 2f;
         String shown = value;
@@ -66,7 +75,7 @@ public final class TextField {
             return true;
         }
         if (k == InputConstants.KEY_DELETE) { change(""); return true; }
-        if (e.isEscape() || k == InputConstants.KEY_RETURN || k == InputConstants.KEY_TAB) { focused = false; return true; }
+        if (e.isEscape() || k == InputConstants.KEY_RETURN || k == InputConstants.KEY_TAB) { focus(false); return true; }
         return k != InputConstants.KEY_LSHIFT && k != InputConstants.KEY_RSHIFT;
     }
 

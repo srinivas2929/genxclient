@@ -52,8 +52,8 @@ public class HudEditorScreen extends Screen {
             int c = m == selected || m == dragging ? Theme.ACCENT : over ? 0xB0FFFFFF : 0x50FFFFFF;
             outline(g, x - 1, y - 1, w + 2, h + 2, c);
         }
-        if (guideX >= 0) g.fill(guideX, 0, guideX + 1, height, 0xAA7BD64F);
-        if (guideY >= 0) g.fill(0, guideY, width, guideY + 1, 0xAA7BD64F);
+        if (guideX >= 0) g.fill(guideX, 0, guideX + 1, height, 0xAAD9822B);
+        if (guideY >= 0) g.fill(0, guideY, width, guideY + 1, 0xAAD9822B);
 
         HudModule label = dragging != null ? dragging : hover != null ? hover : selected;
         if (label != null) {
@@ -81,7 +81,7 @@ public class HudEditorScreen extends Screen {
 
     private void tool(GuiGraphicsExtractor g, float x, float y, float w, String label, boolean primary) {
         boolean h = Ui.inside(mx, my, x, y, w, 18);
-        if (primary) Ui.round(g, x, y, w, 18, 5, h ? 0xFF8CE361 : Theme.ACCENT);
+        if (primary) Ui.round(g, x, y, w, 18, 5, h ? Theme.ACCENT_STRONG : Theme.ACCENT);
         else Ui.round(g, x, y, w, 18, 5, h ? Theme.HOVER : Theme.ELEV);
         Ui.centered(g, label, x + w / 2, y + (18 - Ui.lineH(Ui.BODY)) / 2, Ui.BODY, primary ? Theme.ACCENT_TEXT : Theme.FG, true);
     }

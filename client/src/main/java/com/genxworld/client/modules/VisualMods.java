@@ -135,10 +135,10 @@ public final class VisualMods {
     // ================================================================== Block overlay
 
     public static final class BlockOverlay extends Module {
-        final Setting.Color lineColor = add(new Setting.Color("Outline colour", 0xCC7BD64F).help("Colour of the lines around the block you look at."));
+        final Setting.Color lineColor = add(new Setting.Color("Outline colour", 0xCC000000).help("Colour of the lines around the block you look at."));
         final Setting.Num lineWidth = add(new Setting.Num("Outline thickness", 2.5, 0.5, 8.0, 0.5, 1, "").help("How thick the outline is."));
         final Setting.Bool fill = add(new Setting.Bool("Fill", true).help("Also colours the faces of the block."));
-        final Setting.Color fillColor = add(new Setting.Color("Fill colour", 0x267BD64F).<Setting.Color>showIf(fill::on).help("Colour of the block's faces (keep it see-through)."));
+        final Setting.Color fillColor = add(new Setting.Color("Fill colour", 0x22FFFFFF).<Setting.Color>showIf(fill::on).help("Colour of the block's faces (keep it see-through)."));
         final Setting.Choice shape = add(new Setting.Choice("Shape", 0, "Exact shape", "Full box").help("Follow the block's real shape (like stairs), or always draw a simple box."));
         final Setting.Bool throughWalls = add(new Setting.Bool("Show through blocks", false).help("Draws the outline even if something is in front of it."));
 

@@ -47,7 +47,7 @@ public final class GenXClient implements ClientModInitializer {
         }
         if (mc.player != null && !hintShown && cs.joinHint.on() && mc.player.tickCount > 60) {
             hintShown = true;
-            mc.gui.hud.getChat().addClientSystemMessage(Component.literal("GenX Client: press ").withStyle(ChatFormatting.GRAY)
+            mc.gui.hud.getChat().addClientSystemMessage(Component.literal("Press ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(Input.name(cs.menuKey.code())).withStyle(ChatFormatting.GREEN))
                 .append(Component.literal(" to open the mod menu.").withStyle(ChatFormatting.GRAY)));
         }

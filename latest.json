@@ -1,0 +1,16 @@
+{
+  "version": "0.7.0",
+  "notes": "Required update (0.7.0)\n- First-time setup for new installs: your PC, what you play, light/dark/system theme, launcher look\n- Logs tab: live log plus saved logs and crash reports, without the page jumping between tabs\n- Fix and run again: when mods don't fit together, the launcher finds the right versions and fixes them\n- Backup settings per profile: limit, auto-delete oldest, when to back up, delete button\n- Wardrobe: up to 25 skins per account, switch in one click (also from the account menu)\n- Light theme, lighter background defaults (2 px blur, 30% dark)",
+  "pub_date": "2026-12-14T20:55:46Z",
+  "mandatory": true,
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUeFlzSUxwQURFUjFGN2R4bWNkdDJIdXV0VUR2dnMyT1FZb3JZb3d2QTdudHN4ME5EaUNCcUJ5U1lSRXJLZWxkZ0V5VEhrR3MrT0pzZm9WcDcvWVZyMFlZd3RwRWVMV2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjgwNTcwCWZpbGU6R2VuWENsaWVudF8wLjcuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC43LjAKNXlMaE16MHF6YXZjblBjNyticndyTEhjK3I0VktLajBUejZjelo3MXd0eTIzZ0t3K0ZvUmgrMm4vTVlPYnVuamxTTGVtUExNS2hBTmVleVlCeDVhQkE9PQo=",
+      "url": "https://raw.githubusercontent.com/srinivas2929/genxclient/launcher-updates/GenXClient_0.7.0_x64-setup.exe"
+    },
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUeFlzSUxwQURFUjMwREhNZmZaekM1VzJPUGh3YnkvUVkvMVNYeHN6TnNOc3daTDZiVmtnNXEybGc2VkdvWll4RnpGc3EvT2FKcjZEYXJtbTROcnRvRS80V1lyZHFvMXdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjgxMzQ4CWZpbGU6R2VuWENsaWVudF8wLjcuMF9hbWQ2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuNy4wCjh4cXdvQzI1OVUydmVUQnNFN0RFU0tRL2E3U1lKdkYyMVFleWIxTFM2d0JFN1Jud2E3NWhDMGlpOTlDMFY2alNLcklPUzc4Tk5jNzNUczNOM2lONUJnPT0K",
+      "url": "https://raw.githubusercontent.com/srinivas2929/genxclient/launcher-updates/GenXClient_0.7.0_amd64.AppImage"
+    }
+  }
+}

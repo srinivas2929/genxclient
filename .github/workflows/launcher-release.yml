@@ -1,0 +1,15 @@
+name: Launcher release
+on: { push: { branches: [launcher-updates] } }
+permissions: { contents: write }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create GitHub release from latest.json
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(jq -r .version latest.json)
+          gh release view "launcher-v$V" >/dev/null 2>&1 && exit 0
+          gh release create "launcher-v$V" GenXClient_${V}_x64-setup.exe* $(ls GenXClient_${V}_amd64.AppImage* 2>/dev/null) \
+            --title "GenX Client launcher $V" --notes "$(jq -r '.notes // ""' latest.json)" --latest=false --target "$GITHUB_SHA"

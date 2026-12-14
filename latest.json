@@ -1,0 +1,16 @@
+{
+  "version": "0.7.1",
+  "notes": "First launch opens straight into setup. New profile dialog and welcome card now match your background. Cleaner account icon in the side bar.",
+  "pub_date": "2026-12-14T22:17:58Z",
+  "mandatory": false,
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUeFlzSUxwQURFUnl6Wml0OENyUFkrTVRQVFhZL0NZdTRNMXJOSlZQQlVoSGVqWVlRVHZRNzBLRk5KRXM0MmlPdGhMNWpXeVJPRTlCNDlhTXR6djBWdmRpRUFaQXN6WlFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mjg1OTYzCWZpbGU6R2VuWENsaWVudF8wLjcuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC43LjEKTDBMbjJ0RG1RVUM0Q044M1hvcGROTlg3alFIb2NVdFV3MXI0UDFRRFBDM1pzWlMzVG54dWFTSzdpbkR5QU5hYSsvOCsxaER5aWFyNWM5TTZPQzhyRHc9PQo=",
+      "url": "https://raw.githubusercontent.com/srinivas2929/genxclient/launcher-updates/GenXClient_0.7.1_x64-setup.exe"
+    },
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUeFlzSUxwQURFUjlVTEhCYkdpajRsQlUwb2dQKzNKcEdLM0I3ZDMybFBJMkp6SnNNTnNuY21QYlRjNzkycUIyTHBDbzVWcFhqRThwYTlMVnhqMG00RHQ3bUF4NklPYmd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3Mjg2NjU1CWZpbGU6R2VuWENsaWVudF8wLjcuMV9hbWQ2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuNy4xCmgyZ2RBc0ZFTFlEOVJySDE1RmVBZmZQL0ZWWVZuZUJFYk53NDM1WHZodGdZSVhUOWh3djI1Y2xUeHB3elk2Sk45MTZ2VzhxL2pTTmg0bU05ZEZUYUFRPT0K",
+      "url": "https://raw.githubusercontent.com/srinivas2929/genxclient/launcher-updates/GenXClient_0.7.1_amd64.AppImage"
+    }
+  }
+}
